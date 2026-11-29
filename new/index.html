@@ -441,7 +441,7 @@ const ev=[
 ];
 const u=x=>/^https?:/.test(x)?x:R+x;
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const clean=t=>t.replace(/^(상세페이지|BI|인포그래픽|벡터 일러스트|캐릭터 포스터|게임 디자인|이모티콘|수인 캐릭터|캐릭터 공모전|액션 일러스트|일상 일러스트|SD 팬아트) · /,'');
+const clean=t=>t.replace(/^(캐릭터|상세페이지|BI|인포그래픽|벡터 일러스트|캐릭터 포스터|게임 디자인|이모티콘|수인 캐릭터|캐릭터 공모전|액션 일러스트|일상 일러스트|SD 팬아트) · /,'');
 
 /* lettering items */
 const lett=[
@@ -451,6 +451,7 @@ const lett=[
 ];
 works.unshift({g:'graphic',t:'상세페이지 · 스타 세이버',d:'',tools:['AI 활용 제작'],c:['#0f1a2e','#e2353b','#2f7de0','#f2c230'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/saber-cover.jpg',imgs:['img/detail/saber-1.jpg','img/detail/saber-2.jpg'],type:'상세페이지 · AI'});
 works.unshift({g:'graphic',t:'상세페이지 · 크림 엔젤스',d:'',tools:['AI 활용 제작'],c:['#9cc9e8','#f2b35a','#fdf6e6','#2b3a4a'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/cream-cover.jpg',imgs:['img/detail/cream-1.jpg','img/detail/cream-2.jpg'],type:'상세페이지 · AI'});
+works.push({g:'character',t:'캐릭터 · 테토리',d:'',tools:[],c:['#e8b4d0','#a35bd8','#f6c432','#2b2333'],p:'테트리스 블록을 모티브로 한 캐릭터 테토리의 로고, 캐릭터 시트, 표정 일러스트입니다.',cover:'img/tetori/sheet.jpg',fit:1,url:'../tetori/',imgs:['img/tetori/logo.jpg','img/tetori/sheet.jpg','img/tetori/yay.jpg','img/tetori/surprised.jpg','img/tetori/scared.jpg','img/tetori/cry.jpg','img/tetori/manga.jpg'],type:'캐릭터'});
 lett.forEach(([t,img,ty])=>works.push({g:'lettering',t,d:'',tools:[],c:[],p:'',cover:img,imgs:[img],fit:1,type:ty}));
 works.forEach(w=>{if(!w.type)w.type=Object.entries(TYPES).find(([k])=>w.t.includes(k))?.[1]||'기타'});
 const G={graphic:'그래픽',character:'캐릭터',lettering:'레터링 · 포스터'};
@@ -524,7 +525,7 @@ function showWork(i){
   const tl=w.tools.length?w.tools.join(', '):'';
   info.innerHTML=`<h2 id="dtTitle">${esc(clean(w.t))}</h2><dl><dt>분류</dt><dd>${esc(w.type)}</dd>${w.d?`<dt>제작</dt><dd class="num">${w.d}</dd>`:''}${tl?`<dt>툴</dt><dd>${esc(tl)}</dd>`:''}</dl>
    ${w.p?`<p>${esc(w.p)}</p>`:''}${w.c.length?`<div class="sw">${w.c.map(c=>`<i style="background:${c}" title="${c}"></i>`).join('')}</div>`:''}
-   ${w.yt?`<p><a class="textlink" href="${w.yt}">유튜브에서 영상 보기</a></p>`:''}
+   ${w.yt?`<p><a class="textlink" href="${w.yt}">유튜브에서 영상 보기</a></p>`:''}${w.url?`<p><a class="textlink" href="${w.url}">테토리 페이지 보기</a></p>`:''}
    <div class="pn"><button data-go="${works.indexOf(prev)}"><small>← 이전</small>${esc(clean(prev.t))}</button><button data-go="${works.indexOf(next)}"><small>다음 →</small>${esc(clean(next.t))}</button></div>`;
   imgs.innerHTML=w.imgs.map((s,k)=>`<img src="${u(s)}" alt="${esc(clean(w.t))} ${k+1}" loading="${k?'lazy':'eager'}">`).join('');
   openPanel();
