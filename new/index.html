@@ -153,6 +153,8 @@ section{padding:clamp(64px,9vw,120px) 0;border-top:1px solid var(--line)}
 @media (max-width:760px){.docs .doc{width:calc((100% - 2*18px)/3)}}
 @media (max-width:480px){.docs .doc{width:calc((100% - 18px)/2)}}
 /* detail page columns */
+.ai-badge{display:inline-block;border:1px solid var(--ink);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:600}
+.ai-note{margin:-20px 0 28px}
 .dhead{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0 0 24px}
 .dhead h3{font-size:20px}
 .cols+.dhead{margin-top:clamp(40px,6vw,80px)}
@@ -290,7 +292,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 <section id="detail">
   <div class="wrap">
-    <div class="shead"><h2>상세페이지 <small>Cream Angels · Star Saber</small></h2></div>
+    <div class="shead"><h2>상세페이지 <small>Cream Angels · Star Saber</small></h2><span class="ai-badge">AI 활용 제작</span></div>
+    <p class="label ai-note">두 상세페이지는 생성형 AI를 활용해 제작했습니다.</p>
     <div class="cols">
       <div class="col" data-d="0" style="--k:1"><img src="../img/detail/col-1.jpg?v=3" alt="크림 엔젤스 상세페이지 1" loading="lazy"></div>
       <div class="col" data-d="0" style="--k:2"><img src="../img/detail/col-2.jpg?v=3" alt="크림 엔젤스 상세페이지 2" loading="lazy"></div>
@@ -446,8 +449,8 @@ const lett=[
  ['스포츠','img/logo-sports.jpg','타이틀 로고'],['오네 159','img/logo-one159.jpg','타이틀 로고'],
  ['Waiting Life','img/poster-waiting.jpg','포스터'],['스파이더맨 한글 로고','img/poster-spider.jpg','팬 로컬라이징'],['가면라이더 가브','img/poster-gavv.jpg','팬 로컬라이징']
 ];
-works.unshift({g:'graphic',t:'상세페이지 · 스타 세이버',d:'',tools:[],c:['#0f1a2e','#e2353b','#2f7de0','#f2c230'],p:'',cover:'img/detail/saber-cover.jpg',imgs:['img/detail/saber-1.jpg','img/detail/saber-2.jpg'],type:'상세페이지'});
-works.unshift({g:'graphic',t:'상세페이지 · 크림 엔젤스',d:'',tools:[],c:['#9cc9e8','#f2b35a','#fdf6e6','#2b3a4a'],p:'',cover:'img/detail/cream-cover.jpg',imgs:['img/detail/cream-1.jpg','img/detail/cream-2.jpg'],type:'상세페이지'});
+works.unshift({g:'graphic',t:'상세페이지 · 스타 세이버',d:'',tools:['AI 활용 제작'],c:['#0f1a2e','#e2353b','#2f7de0','#f2c230'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/saber-cover.jpg',imgs:['img/detail/saber-1.jpg','img/detail/saber-2.jpg'],type:'상세페이지 · AI'});
+works.unshift({g:'graphic',t:'상세페이지 · 크림 엔젤스',d:'',tools:['AI 활용 제작'],c:['#9cc9e8','#f2b35a','#fdf6e6','#2b3a4a'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/cream-cover.jpg',imgs:['img/detail/cream-1.jpg','img/detail/cream-2.jpg'],type:'상세페이지 · AI'});
 lett.forEach(([t,img,ty])=>works.push({g:'lettering',t,d:'',tools:[],c:[],p:'',cover:img,imgs:[img],fit:1,type:ty}));
 works.forEach(w=>{if(!w.type)w.type=Object.entries(TYPES).find(([k])=>w.t.includes(k))?.[1]||'기타'});
 const G={graphic:'그래픽',character:'캐릭터',lettering:'레터링 · 포스터'};
