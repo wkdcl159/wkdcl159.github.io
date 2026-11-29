@@ -153,6 +153,16 @@ section{padding:clamp(64px,9vw,120px) 0;border-top:1px solid var(--line)}
 @media (max-width:760px){.docs .doc{width:calc((100% - 2*18px)/3)}}
 @media (max-width:480px){.docs .doc{width:calc((100% - 18px)/2)}}
 /* detail page columns */
+.game{display:grid;grid-template-columns:4fr 7fr;gap:clamp(24px,4vw,56px);align-items:start}
+.game-logo{width:100%;max-width:420px;margin:0 0 20px}
+.game-info p{margin:0 0 24px;color:#333}
+.faces{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.faces img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--tile);border-radius:50%;padding:6px}
+.game-frame{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#111;box-shadow:0 18px 50px rgba(20,20,40,.14);aspect-ratio:4/5;max-height:820px}
+.game-frame iframe{width:100%;height:100%;border:0;display:block}
+.btn-play{display:inline-flex;align-items:center;gap:6px;background:var(--ink);color:#fff;text-decoration:none;border-radius:99px;padding:10px 20px;font-size:15px;font-weight:600;transition:background .2s}
+.btn-play:hover{background:var(--accent)}
+@media (max-width:860px){.game{grid-template-columns:1fr}.game-frame{aspect-ratio:3/4}}
 .ai-badge{display:inline-block;border:1px solid var(--ink);border-radius:99px;padding:4px 12px;font-size:13px;font-weight:600}
 .ai-note{margin:-20px 0 28px}
 .dhead{display:flex;justify-content:space-between;align-items:baseline;gap:16px;margin:0 0 24px}
@@ -243,6 +253,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
     <a class="brand" href="#"><i></i>권혁주</a>
     <nav><ul>
       <li><a href="#about">About</a></li>
+      <li><a href="#game">Game</a></li>
       <li><a href="#detail">Detail</a></li>
       <li><a href="#work">Work</a></li>
       <li><a href="#video">Video</a></li>
@@ -286,6 +297,24 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
     <div class="certs-c">
       <h3>자격증</h3><p class="label">국가기술자격 · GTQ · Adobe Certified Professional — 개인정보 가림 사본</p>
       <div class="docs" id="cert"></div>
+    </div>
+  </div>
+</section>
+
+<section id="game">
+  <div class="wrap">
+    <div class="shead"><h2>Game <small>테토리 테트리스</small></h2><a class="btn-play" href="../tetori/">▶ 새 창에서 플레이</a></div>
+    <div class="game">
+      <div class="game-info">
+        <img class="game-logo" src="../img/tetori/logo.jpg" alt="테토리 테트리스 로고">
+        <p>웹에서 바로 플레이할 수 있는 테트리스 게임입니다. 로고와 캐릭터 테토리, 표정 이미지까지 게임에 맞춰 함께 만들었습니다.</p>
+        <div class="faces">
+          <img src="../img/tetori/yay.jpg" alt="테토리 기쁨"><img src="../img/tetori/surprised.jpg" alt="테토리 놀람"><img src="../img/tetori/scared.jpg" alt="테토리 겁먹음"><img src="../img/tetori/cry.jpg" alt="테토리 울음">
+        </div>
+      </div>
+      <div class="game-frame">
+        <iframe src="../tetori/" title="테토리 테트리스 게임" loading="lazy" allow="fullscreen; autoplay"></iframe>
+      </div>
     </div>
   </div>
 </section>
@@ -441,7 +470,7 @@ const ev=[
 ];
 const u=x=>/^https?:/.test(x)?x:R+x;
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const clean=t=>t.replace(/^(캐릭터|상세페이지|BI|인포그래픽|벡터 일러스트|캐릭터 포스터|게임 디자인|이모티콘|수인 캐릭터|캐릭터 공모전|액션 일러스트|일상 일러스트|SD 팬아트) · /,'');
+const clean=t=>t.replace(/^(게임|캐릭터|상세페이지|BI|인포그래픽|벡터 일러스트|캐릭터 포스터|게임 디자인|이모티콘|수인 캐릭터|캐릭터 공모전|액션 일러스트|일상 일러스트|SD 팬아트) · /,'');
 
 /* lettering items */
 const lett=[
@@ -451,7 +480,7 @@ const lett=[
 ];
 works.unshift({g:'graphic',t:'상세페이지 · 스타 세이버',d:'',tools:['AI 활용 제작'],c:['#0f1a2e','#e2353b','#2f7de0','#f2c230'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/saber-cover.jpg',imgs:['img/detail/saber-1.jpg','img/detail/saber-2.jpg'],type:'상세페이지 · AI'});
 works.unshift({g:'graphic',t:'상세페이지 · 크림 엔젤스',d:'',tools:['AI 활용 제작'],c:['#9cc9e8','#f2b35a','#fdf6e6','#2b3a4a'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/cream-cover.jpg',imgs:['img/detail/cream-1.jpg','img/detail/cream-2.jpg'],type:'상세페이지 · AI'});
-works.push({g:'character',t:'캐릭터 · 테토리',d:'',tools:[],c:['#e8b4d0','#a35bd8','#f6c432','#2b2333'],p:'테트리스 블록을 모티브로 한 캐릭터 테토리의 로고, 캐릭터 시트, 표정 일러스트입니다.',cover:'img/tetori/sheet.jpg',fit:1,url:'../tetori/',imgs:['img/tetori/logo.jpg','img/tetori/sheet.jpg','img/tetori/yay.jpg','img/tetori/surprised.jpg','img/tetori/scared.jpg','img/tetori/cry.jpg','img/tetori/manga.jpg'],type:'캐릭터'});
+works.unshift({g:'graphic',t:'게임 · 테토리 테트리스',d:'',tools:[],c:['#e8b4d0','#a35bd8','#f6c432','#2b2333'],p:'웹에서 바로 플레이할 수 있는 테트리스 게임입니다. 로고와 캐릭터 테토리, 표정 이미지까지 게임에 맞춰 함께 만들었습니다.',cover:'img/tetori/logo.jpg',fit:1,url:'../tetori/',imgs:['img/tetori/logo.jpg','img/tetori/sheet.jpg','img/tetori/yay.jpg','img/tetori/surprised.jpg','img/tetori/scared.jpg','img/tetori/cry.jpg','img/tetori/manga.jpg'],type:'게임'});
 lett.forEach(([t,img,ty])=>works.push({g:'lettering',t,d:'',tools:[],c:[],p:'',cover:img,imgs:[img],fit:1,type:ty}));
 works.forEach(w=>{if(!w.type)w.type=Object.entries(TYPES).find(([k])=>w.t.includes(k))?.[1]||'기타'});
 const G={graphic:'그래픽',character:'캐릭터',lettering:'레터링 · 포스터'};
@@ -525,7 +554,7 @@ function showWork(i){
   const tl=w.tools.length?w.tools.join(', '):'';
   info.innerHTML=`<h2 id="dtTitle">${esc(clean(w.t))}</h2><dl><dt>분류</dt><dd>${esc(w.type)}</dd>${w.d?`<dt>제작</dt><dd class="num">${w.d}</dd>`:''}${tl?`<dt>툴</dt><dd>${esc(tl)}</dd>`:''}</dl>
    ${w.p?`<p>${esc(w.p)}</p>`:''}${w.c.length?`<div class="sw">${w.c.map(c=>`<i style="background:${c}" title="${c}"></i>`).join('')}</div>`:''}
-   ${w.yt?`<p><a class="textlink" href="${w.yt}">유튜브에서 영상 보기</a></p>`:''}${w.url?`<p><a class="textlink" href="${w.url}">테토리 페이지 보기</a></p>`:''}
+   ${w.yt?`<p><a class="textlink" href="${w.yt}">유튜브에서 영상 보기</a></p>`:''}${w.url?`<p><a class="btn-play" href="${w.url}">▶ 게임 플레이하기</a></p>`:''}
    <div class="pn"><button data-go="${works.indexOf(prev)}"><small>← 이전</small>${esc(clean(prev.t))}</button><button data-go="${works.indexOf(next)}"><small>다음 →</small>${esc(clean(next.t))}</button></div>`;
   imgs.innerHTML=w.imgs.map((s,k)=>`<img src="${u(s)}" alt="${esc(clean(w.t))} ${k+1}" loading="${k?'lazy':'eager'}">`).join('');
   openPanel();
