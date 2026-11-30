@@ -156,6 +156,9 @@ section{padding:clamp(64px,9vw,120px) 0;border-top:1px solid var(--line)}
 .game{display:grid;grid-template-columns:4fr 7fr;gap:clamp(24px,4vw,56px);align-items:start}
 .game-logo{width:100%;max-width:420px;margin:0 0 20px}
 .game-info p{margin:0 0 24px;color:#333}
+.modes{display:grid;grid-template-columns:96px 1fr;gap:8px 14px;margin:0 0 24px;padding:14px 0;border-top:1px solid var(--ink);border-bottom:1px solid var(--line);font-size:14px}
+.modes dt{font-weight:700;letter-spacing:.02em}
+.modes dd{margin:0;color:#444}
 .faces{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .faces img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--tile);border-radius:50%;padding:6px}
 .game-frame{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#111;box-shadow:0 18px 50px rgba(20,20,40,.14);aspect-ratio:4/5;max-height:820px}
@@ -303,17 +306,22 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 <section id="game">
   <div class="wrap">
-    <div class="shead"><h2>Game <small>테토리 테트리스</small></h2><a class="btn-play" href="../tetori/">▶ 새 창에서 플레이</a></div>
+    <div class="shead"><h2>Game <small>코미스 스택 COMIS STACK</small></h2><a class="btn-play" href="https://wkdcl159.github.io/comis-stack/">▶ 새 창에서 플레이</a></div>
     <div class="game">
       <div class="game-info">
-        <img class="game-logo" src="../img/tetori/logo.jpg" alt="테토리 테트리스 로고">
-        <p>웹에서 바로 플레이할 수 있는 테트리스 게임입니다. 로고와 캐릭터 테토리, 표정 이미지까지 게임에 맞춰 함께 만들었습니다.</p>
+        <img class="game-logo" src="../img/comis/logo.webp" alt="코미스 스택 로고">
+        <p>로우폴리 3D 블록과 도트 UI로 만든 테트리스 게임이에요. 리액션 캐릭터 코미스가 함께해요. 한국어, 영어, 일본어를 지원해요.</p>
+        <dl class="modes">
+          <dt>STANDARD</dt><dd>끝없이 쌓고 지우기</dd>
+          <dt>MISSION</dt><dd>무작위로 미리 쌓인 블록을 모두 지우면 클리어</dd>
+          <dt>BLAST</dt><dd>8×8 판에 조각을 끌어다 놓고 가로·세로 줄 터뜨리기</dd>
+        </dl>
         <div class="faces">
-          <img src="../img/tetori/yay.jpg" alt="테토리 기쁨"><img src="../img/tetori/surprised.jpg" alt="테토리 놀람"><img src="../img/tetori/scared.jpg" alt="테토리 겁먹음"><img src="../img/tetori/cry.jpg" alt="테토리 울음">
+          <img src="../img/comis/finally.webp" alt="코미스 마참내"><img src="../img/comis/surprise.webp" alt="코미스 놀람"><img src="../img/comis/scared.webp" alt="코미스 겁먹음"><img src="../img/comis/cry.webp" alt="코미스 울음">
         </div>
       </div>
       <div class="game-frame">
-        <iframe src="../tetori/" title="테토리 테트리스 게임" loading="lazy" allow="fullscreen; autoplay"></iframe>
+        <iframe src="https://wkdcl159.github.io/comis-stack/" title="코미스 스택 게임" loading="lazy" allow="fullscreen; autoplay"></iframe>
       </div>
     </div>
   </div>
@@ -480,7 +488,7 @@ const lett=[
 ];
 works.unshift({g:'graphic',t:'상세페이지 · 스타 세이버',d:'',tools:['AI 활용 제작'],c:['#0f1a2e','#e2353b','#2f7de0','#f2c230'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/saber-cover.jpg',imgs:['img/detail/saber-1.jpg','img/detail/saber-2.jpg'],type:'상세페이지 · AI'});
 works.unshift({g:'graphic',t:'상세페이지 · 크림 엔젤스',d:'',tools:['AI 활용 제작'],c:['#9cc9e8','#f2b35a','#fdf6e6','#2b3a4a'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/cream-cover.jpg',imgs:['img/detail/cream-1.jpg','img/detail/cream-2.jpg'],type:'상세페이지 · AI'});
-works.unshift({g:'graphic',t:'게임 · 테토리 테트리스',d:'',tools:[],c:['#e8b4d0','#a35bd8','#f6c432','#2b2333'],p:'웹에서 바로 플레이할 수 있는 테트리스 게임입니다. 로고와 캐릭터 테토리, 표정 이미지까지 게임에 맞춰 함께 만들었습니다.',cover:'img/tetori/logo.jpg',fit:1,url:'../tetori/',imgs:['img/tetori/logo.jpg','img/tetori/sheet.jpg','img/tetori/yay.jpg','img/tetori/surprised.jpg','img/tetori/scared.jpg','img/tetori/cry.jpg','img/tetori/manga.jpg'],type:'게임'});
+works.unshift({g:'graphic',t:'게임 · 코미스 스택',d:'',tools:[],c:['#7b3fc4','#f2a43a','#e8b4d0','#4ab0ec'],p:'로우폴리 3D 블록과 도트 UI로 만든 테트리스 게임이에요. 리액션 캐릭터 코미스가 함께해요. 한국어, 영어, 일본어를 지원해요.',cover:'img/comis/og.jpg',url:'https://wkdcl159.github.io/comis-stack/',imgs:['img/comis/og.jpg','img/comis/plan_clean.webp','img/comis/finally.webp','img/comis/happy.webp','img/comis/surprise.webp','img/comis/scared.webp','img/comis/cry.webp','img/comis/manga.webp'],type:'게임'});
 lett.forEach(([t,img,ty])=>works.push({g:'lettering',t,d:'',tools:[],c:[],p:'',cover:img,imgs:[img],fit:1,type:ty}));
 works.forEach(w=>{if(!w.type)w.type=Object.entries(TYPES).find(([k])=>w.t.includes(k))?.[1]||'기타'});
 const G={graphic:'그래픽',character:'캐릭터',lettering:'레터링 · 포스터'};
