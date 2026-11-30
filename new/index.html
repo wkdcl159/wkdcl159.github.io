@@ -217,7 +217,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 /* circle grid */
 .bubbles{--cols:6;--gap:28px;display:grid;grid-template-columns:repeat(var(--cols),1fr);gap:40px var(--gap);padding:10px calc((100% + var(--gap)) / (2 * var(--cols) + 1)) 40px 0}
-.bubbles .card.shift{transform:translateX(calc(50% + var(--gap) / 2))}
+.bubbles .card.shift{left:calc(50% + var(--gap) / 2)}
 @media (max-width:1000px){.bubbles{--cols:4}}
 @media (max-width:560px){.bubbles{--cols:3;--gap:14px;row-gap:28px}}
 .bubbles .card{display:flex;flex-direction:column;align-items:center;text-align:center;position:relative}
@@ -228,8 +228,9 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .bubbles .card .ph img{width:100%;height:100%;object-fit:cover}
 .bubbles .card .ph.fit{background:#fff}
 .bubbles .card .ph.fit img{object-fit:contain;padding:16%}
-.bubbles .card{z-index:1}
-.bubbles .card:hover,.bubbles .card:focus-visible,.bubbles .card.touch{z-index:10}
+.bubbles .card{z-index:auto}
+.bubbles .card .ph{z-index:2}
+.bubbles .card:hover .ph,.bubbles .card:focus-visible .ph,.bubbles .card.touch .ph{z-index:20}
 .bubbles .card:hover .ph,.bubbles .card:focus-visible .ph,.bubbles .card.touch .ph{--hv:1.32;box-shadow:0 14px 40px rgba(0,0,0,.18),0 0 0 2px var(--ink)}
 .bubbles .card:hover .tag,.bubbles .card.touch .tag{transform:translateY(34px)}
 .bubbles .tag{transition:transform .9s cubic-bezier(.22,.61,.36,1);opacity:var(--op,1)}
