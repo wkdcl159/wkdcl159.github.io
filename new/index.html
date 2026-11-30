@@ -338,8 +338,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 <section id="detail">
   <div class="wrap">
-    <div class="shead"><h2>상세페이지 <small>Cream Angels · Star Saber</small></h2><span class="ai-badge">AI 활용 제작</span></div>
-    <p class="label ai-note">두 상세페이지는 생성형 AI를 활용해 제작했습니다.</p>
+    <div class="shead"><h2>상세페이지 <small>Cream Angels · Star Saber</small></h2><span class="ai-badge">Claude 활용 제작</span></div>
+    <p class="label ai-note">두 상세페이지는 AI(Claude)를 활용해 제작했습니다.</p>
     <div class="cols">
       <div class="col" data-d="0" style="--k:1"><img src="../img/detail/col-1.jpg?v=3" alt="크림 엔젤스 상세페이지 1" loading="lazy"></div>
       <div class="col" data-d="0" style="--k:2"><img src="../img/detail/col-2.jpg?v=3" alt="크림 엔젤스 상세페이지 2" loading="lazy"></div>
@@ -495,8 +495,8 @@ const lett=[
  ['스포츠','img/logo-sports.jpg','타이틀 로고'],['오네 159','img/logo-one159.jpg','타이틀 로고'],
  ['Waiting Life','img/poster-waiting.jpg','포스터'],['스파이더맨 한글 로고','img/poster-spider.jpg','팬 로컬라이징'],['가면라이더 가브','img/poster-gavv.jpg','팬 로컬라이징']
 ];
-works.unshift({g:'graphic',t:'상세페이지 · 스타 세이버',d:'',tools:['AI 활용 제작'],c:['#0f1a2e','#e2353b','#2f7de0','#f2c230'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/saber-cover.jpg',imgs:['img/detail/saber-1.jpg','img/detail/saber-2.jpg'],type:'상세페이지 · AI'});
-works.unshift({g:'graphic',t:'상세페이지 · 크림 엔젤스',d:'',tools:['AI 활용 제작'],c:['#9cc9e8','#f2b35a','#fdf6e6','#2b3a4a'],p:'생성형 AI를 활용해 제작한 상세페이지입니다.',cover:'img/detail/cream-cover.jpg',imgs:['img/detail/cream-1.jpg','img/detail/cream-2.jpg'],type:'상세페이지 · AI'});
+works.unshift({g:'graphic',t:'상세페이지 · 스타 세이버',d:'',tools:['Claude (AI)'],c:['#0f1a2e','#e2353b','#2f7de0','#f2c230'],p:'AI(Claude)를 활용해 제작한 상세페이지입니다.',cover:'img/detail/saber-cover.jpg',imgs:['img/detail/saber-1.jpg','img/detail/saber-2.jpg'],type:'상세페이지 · AI'});
+works.unshift({g:'graphic',t:'상세페이지 · 크림 엔젤스',d:'',tools:['Claude (AI)'],c:['#9cc9e8','#f2b35a','#fdf6e6','#2b3a4a'],p:'AI(Claude)를 활용해 제작한 상세페이지입니다.',cover:'img/detail/cream-cover.jpg',imgs:['img/detail/cream-1.jpg','img/detail/cream-2.jpg'],type:'상세페이지 · AI'});
 works.unshift({g:'graphic',t:'게임 · 코미스 스택',d:'',tools:[],c:['#7b3fc4','#f2a43a','#e8b4d0','#4ab0ec'],p:'로우폴리 3D 블록과 도트 UI로 만든 테트리스 게임이에요. 리액션 캐릭터 코미스가 함께해요. 한국어, 영어, 일본어를 지원해요.',cover:'img/comis/og.jpg',url:'https://wkdcl159.github.io/comis-stack/',imgs:['img/comis/og.jpg','img/comis/plan_clean.webp','img/comis/finally.webp','img/comis/happy.webp','img/comis/surprise.webp','img/comis/scared.webp','img/comis/cry.webp','img/comis/manga.webp'],type:'게임'});
 lett.forEach(([t,img,ty])=>works.push({g:'lettering',t,d:'',tools:[],c:[],p:'',cover:img,imgs:[img],fit:1,type:ty}));
 works.forEach(w=>{if(!w.type)w.type=Object.entries(TYPES).find(([k])=>w.t.includes(k))?.[1]||'기타'});
@@ -554,7 +554,7 @@ document.getElementById('fVideo').textContent=films.length+vids.length+shorts.le
 
 /* about */
 const tools=[['Illustrator',98,'로고 · 타이포, 캐릭터, 패키지 디자인'],['Photoshop',92,'이미지 합성 · 보정, 포스터'],['After Effects',84,'모션그래픽'],['Cinema 4D',78,'3D 그래픽 · 렌더링'],['Premiere Pro',68,'숏폼 · 단편영화 편집'],['InDesign',65,'매뉴얼 · 편집 디자인']];
-const tools2=[['ZBrush','3D 조각 · 3D 프린팅 (리자몽 가습기)'],['Blender','3D 모델링 (랜덤 피규어)'],['Generative AI','상세페이지 이미지 제작']];
+const tools2=[['ZBrush','3D 조각 · 3D 프린팅 (리자몽 가습기)'],['Blender','3D 모델링 (랜덤 피규어)'],['Claude (AI)','상세페이지 제작']];
 document.getElementById('tools').innerHTML=tools.map(([n,v,d])=>`<li><span class="tn"><b>${n}</b><small>${d}</small></span><span class="bar"><i style="--w:${v}%"></i></span><em class="num">${v}</em></li>`).join('')+tools2.map(([n,d])=>`<li class="nobar"><span class="tn"><b>${n}</b><small>${d}</small></span></li>`).join('');
 const row=(d,t)=>`<li><time>${d}</time><span>${esc(t)}</span></li>`;
 document.getElementById('edu').innerHTML=ev.filter(e=>e[1]==='학력').map(e=>row(e[0],e[2])).join('');
