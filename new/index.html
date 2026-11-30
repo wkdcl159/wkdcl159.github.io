@@ -554,7 +554,7 @@ document.getElementById('fVideo').textContent=films.length+vids.length+shorts.le
 
 /* about */
 const tools=[['Illustrator',98,'로고 · 타이포, 캐릭터, 패키지 디자인'],['Photoshop',92,'이미지 합성 · 보정, 포스터'],['After Effects',84,'모션그래픽'],['Cinema 4D',78,'3D 그래픽 · 렌더링'],['Premiere Pro',68,'숏폼 · 단편영화 편집'],['InDesign',65,'매뉴얼 · 편집 디자인']];
-const tools2=[['Blender · ZBrush','3D 모델링 · 3D 프린팅'],['Generative AI','상세페이지 이미지 제작']];
+const tools2=[['ZBrush','3D 조각 · 3D 프린팅 (리자몽 가습기)'],['Blender','3D 모델링 (랜덤 피규어)'],['Generative AI','상세페이지 이미지 제작']];
 document.getElementById('tools').innerHTML=tools.map(([n,v,d])=>`<li><span class="tn"><b>${n}</b><small>${d}</small></span><span class="bar"><i style="--w:${v}%"></i></span><em class="num">${v}</em></li>`).join('')+tools2.map(([n,d])=>`<li class="nobar"><span class="tn"><b>${n}</b><small>${d}</small></span></li>`).join('');
 const row=(d,t)=>`<li><time>${d}</time><span>${esc(t)}</span></li>`;
 document.getElementById('edu').innerHTML=ev.filter(e=>e[1]==='학력').map(e=>row(e[0],e[2])).join('');
