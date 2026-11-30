@@ -552,6 +552,7 @@ document.getElementById('award').innerHTML=ev.filter(e=>e[1]==='수상').map(e=>
 document.getElementById('cert').innerHTML=certs.map((c,i)=>`<button class="doc" data-c="${i}"><span class="dimg${c[2].startsWith('ACP')?' land':''}"><img src="${u('img/cert/'+c[2]+'.jpg')}" alt="${esc(c[0])} 확인서" loading="lazy"></span><b>${esc(c[0])}</b><span class="num">${c[1]}</span></button>`).join('');
 
 /* detail */
+const detailIdx=d=>works.findIndex(w=>w.t===(d===1?'상세페이지 · 스타 세이버':'상세페이지 · 크림 엔젤스'));
 const dt=document.getElementById('dt'),info=document.getElementById('dtInfo'),imgs=document.getElementById('dtImgs'),crumb=document.getElementById('dtCrumb');
 let lastFocus=null;
 function openPanel(){if(!dt.classList.contains('open')){lastFocus=document.activeElement;dt.classList.add('open');document.body.style.overflow='hidden'}dt.scrollTop=0;document.getElementById('dtClose').focus()}
@@ -581,7 +582,7 @@ document.addEventListener('click',e=>{
     setTimeout(()=>{showWork(i);o.style.opacity=0;setTimeout(()=>o.remove(),400)},620);return}
   const g=e.target.closest('[data-go]');if(g){showWork(+g.dataset.go);return}
   const f=e.target.closest('[data-f]');if(f){const fm=films[+f.dataset.f];showSet(fm.t,fm.k,fm.shots.concat(fm.bts),+f.dataset.k);return}
-  {const od=e.target.closest('[data-open-detail]');if(od){showWork(+od.dataset.openDetail);return}}
+  {const od=e.target.closest('[data-open-detail]');if(od){showWork(detailIdx(+od.dataset.openDetail));return}}
   const ce=e.target.closest('[data-c]');if(ce){const k=+ce.dataset.c;showSet('자격 확인서','생년월일·주소·등록번호 등 개인정보 가림',certs.map(c=>`img/cert/${c[2]}.jpg`),k);return}
 });
 document.getElementById('dtClose').onclick=closePanel;
@@ -603,7 +604,7 @@ grid.addEventListener('touchend',()=>setTimeout(()=>grid.querySelectorAll('.card
  sl.forEach(x=>x.classList.add('pre'));
  const o=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){const t=e.target;t.classList.add('go');requestAnimationFrame(()=>t.classList.remove('pre'));o.unobserve(t)}}),{rootMargin:'0px 0px -12% 0px'});
  sl.forEach(x=>o.observe(x));
- document.querySelectorAll('.cols').forEach(d=>d.addEventListener('click',e=>{const c=e.target.closest('.col');if(c)showWork(+c.dataset.d)}))})();
+ document.querySelectorAll('.cols').forEach(d=>d.addEventListener('click',e=>{const c=e.target.closest('.col');if(c)showWork(detailIdx(+c.dataset.d))}))})();
 
 const hdr=document.getElementById('top');
 addEventListener('scroll',()=>hdr.classList.toggle('scrolled',scrollY>8),{passive:true});
