@@ -163,6 +163,7 @@ section{padding:clamp(64px,9vw,120px) 0;border-top:1px solid var(--line)}
 .faces{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
 .faces img{width:100%;aspect-ratio:1;object-fit:contain;background:var(--tile);border-radius:50%;padding:6px}
 .game-frame{border-radius:14px;overflow:hidden;border:1px solid var(--line);background:#111;box-shadow:0 18px 50px rgba(20,20,40,.14);aspect-ratio:4/5;max-height:820px}
+.game-frame.pv{aspect-ratio:9/16;max-height:780px;width:auto;max-width:440px;justify-self:center;background:#000}
 .game-frame iframe{width:100%;height:100%;border:0;display:block}
 .gbtns{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .btn-pv{display:inline-flex;align-items:center;border:1px solid var(--ink);border-radius:99px;padding:9px 18px;font-size:15px;font-weight:600;text-decoration:none}
@@ -321,7 +322,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 <section id="game">
   <div class="wrap">
-    <div class="shead"><h2>Game <small>코미스 스택 COMIS STACK</small></h2><span class="gbtns"><a class="btn-pv" href="https://youtube.com/shorts/zktU0DWbtsg">PV 영상 보기 ↗</a><a class="btn-play" href="https://wkdcl159.github.io/comis-stack/">▶ 새 창에서 플레이</a></span></div>
+    <div class="shead"><h2>Game <small>코미스 스택 COMIS STACK</small></h2><span class="gbtns"><a class="btn-play" href="https://wkdcl159.github.io/comis-stack/">▶ 게임 플레이하기</a></span></div>
     <div class="game">
       <div class="game-info">
         <img class="game-logo" src="../img/comis/logo.webp" alt="코미스 스택 로고">
@@ -335,8 +336,8 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
           <img src="../img/comis/finally.webp" alt="코미스 마참내"><img src="../img/comis/surprise.webp" alt="코미스 놀람"><img src="../img/comis/scared.webp" alt="코미스 겁먹음"><img src="../img/comis/cry.webp" alt="코미스 울음">
         </div>
       </div>
-      <div class="game-frame">
-        <iframe src="https://wkdcl159.github.io/comis-stack/" title="코미스 스택 게임" loading="lazy" allow="fullscreen; autoplay"></iframe>
+      <div class="game-frame pv">
+        <iframe src="https://www.youtube.com/embed/zktU0DWbtsg?rel=0&amp;playsinline=1" title="코미스 스택 PV 영상" loading="lazy" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share" referrerpolicy="strict-origin-when-cross-origin" allowfullscreen></iframe>
       </div>
     </div>
   </div>
