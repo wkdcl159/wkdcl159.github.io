@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>권혁주 포트폴리오</title>
+<link rel="icon" href="../img/favicon.png">
+<link rel="apple-touch-icon" href="../img/favicon.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
 :root{
@@ -34,7 +36,8 @@ header.top{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.88);bac
 header.top.scrolled{border-color:var(--line)}
 header.top .wrap{display:flex;align-items:center;justify-content:space-between;height:64px;gap:20px}
 .brand{font-weight:700;font-size:17px;text-decoration:none;display:flex;align-items:center;gap:8px}
-.brand i{width:8px;height:8px;border-radius:50%;background:var(--accent)}
+.brand img{height:34px;width:auto;transition:transform .3s}
+.brand:hover img{transform:rotate(-6deg) scale(1.06)}
 nav ul{display:flex;gap:clamp(14px,3vw,32px);list-style:none;margin:0;padding:0}
 nav a{text-decoration:none;font-size:15px;color:var(--sub);transition:color .15s}
 nav a:hover,nav a.on{color:var(--ink)}
@@ -269,7 +272,7 @@ footer .wrap{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 
 <header class="top" id="top">
   <div class="wrap">
-    <a class="brand" href="#"><i></i>권혁주</a>
+    <a class="brand" href="#"><img src="../img/site-logo.png" alt="KHJ 로고"><span>권혁주</span></a>
     <nav><ul>
       <li><a href="#about">About</a></li>
       <li><a href="#game">Game</a></li>
