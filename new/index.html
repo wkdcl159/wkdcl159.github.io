@@ -456,6 +456,7 @@ const works=[
  {g:'graphic',t:'블렌더 랜덤 피규어 만들기',d:'2025.9',tools:['Blender 100%'],c:['#d98a85','#f6cec4','#1f3463','#f2a220'],
   p:'블렌더를 이용하여 모델링한 랜덤 피규어입니다. 해양생물 우파루파를 모티브로 만들었고 다양한 악세서리를 들고 있는 것으로 변형을 주었습니다.',
   cover:'img/np/cover-09.jpg',imgs:['img/np/page-09.jpg','img/np/page-10.jpg']},
+ {g:'graphic',t:'광고 포스터 · Tsuki No1',d:'',tools:[],c:['#8a4fc0','#c9a3dc','#2a1430','#e6e3ee'],p:'',cover:'img/chr/tsuki.jpg',imgs:['img/chr/tsuki.jpg'],type:'포스터·편집'},
  {g:'graphic',t:'위험한 날 영화 포스터',d:'2025.4',tools:['Ps 80%','Ai 20%'],c:['#3c4a2a','#7f2a3e','#ffffff','#777770'],
   p:'무료 이미지 사이트의 이미지를 서칭하여 그 이미지의 분위기에 맞추어 제작한 포스터 디자인 입니다.',cover:'img/poster-danger.jpg',imgs:['img/poster-danger.jpg',P(24),P(25)]},
 
@@ -498,7 +499,7 @@ const ev=[
 ];
 const u=x=>/^https?:/.test(x)?x:R+x;
 const esc=s=>String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
-const clean=t=>t.replace(/^(게임|캐릭터|상세페이지|BI|인포그래픽|벡터 일러스트|캐릭터 포스터|게임 디자인|이모티콘|수인 캐릭터|캐릭터 공모전|액션 일러스트|일상 일러스트|SD 팬아트) · /,'');
+const clean=t=>t.replace(/^(광고 포스터|게임|캐릭터|상세페이지|BI|인포그래픽|벡터 일러스트|캐릭터 포스터|게임 디자인|이모티콘|수인 캐릭터|캐릭터 공모전|액션 일러스트|일상 일러스트|SD 팬아트) · /,'');
 
 /* lettering items */
 const lett=[
