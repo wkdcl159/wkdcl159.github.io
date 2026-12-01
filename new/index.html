@@ -185,6 +185,8 @@ button.textlink.plain{background:none;border:0;border-bottom:1.5px solid var(--i
 .tools .tn b{font-weight:600;font-size:15px}
 .tools .tn small{font-size:12px;color:var(--sub)}
 .tools li.nobar{grid-template-columns:1fr}
+.tools li.sg{display:block;font-size:12px;color:var(--sub);letter-spacing:.04em;padding-top:10px;border-top:1px solid var(--line);margin-top:4px}
+.tools li.sg:first-child{border-top:0;padding-top:0;margin-top:0}
 .alink{display:flex;justify-content:space-between;gap:12px;width:100%;background:none;border:0;padding:0;text-align:left;cursor:pointer;text-decoration:none;font:inherit;color:inherit}
 .alink span{font-size:13px;color:var(--sub);white-space:nowrap}
 .alink:hover{color:var(--accent)}.alink:hover span{color:var(--accent)}
@@ -553,9 +555,12 @@ document.getElementById('shorts').innerHTML=shorts.map(([t,img,l])=>`<a class="v
 document.getElementById('fVideo').textContent=films.length+vids.length+shorts.length;
 
 /* about */
-const tools=[['Illustrator',98,'로고 · 타이포, 캐릭터, 패키지 디자인'],['Photoshop',92,'이미지 합성 · 보정, 포스터'],['After Effects',84,'모션그래픽'],['Cinema 4D',78,'3D 그래픽 · 렌더링'],['Premiere Pro',68,'숏폼 · 단편영화 편집'],['InDesign',65,'매뉴얼 · 편집 디자인']];
-const tools2=[['ZBrush','3D 조각 · 3D 프린팅 (리자몽 가습기)'],['Blender','3D 모델링 (랜덤 피규어)'],['Claude (AI)','상세페이지 제작']];
-document.getElementById('tools').innerHTML=tools.map(([n,v,d])=>`<li><span class="tn"><b>${n}</b><small>${d}</small></span><span class="bar"><i style="--w:${v}%"></i></span><em class="num">${v}</em></li>`).join('')+tools2.map(([n,d])=>`<li class="nobar"><span class="tn"><b>${n}</b><small>${d}</small></span></li>`).join('');
+const skills=[
+ ['그래픽',[['Illustrator',98,'로고 · 타이포, 캐릭터, 패키지 디자인'],['Photoshop',92,'이미지 합성 · 보정, 포스터'],['InDesign',65,'매뉴얼 · 편집 디자인']]],
+ ['영상 · 모션',[['After Effects',84,'모션그래픽'],['Premiere Pro',68,'숏폼 · 단편영화 편집']]],
+ ['3D',[['Cinema 4D',78,'3D 그래픽 · 렌더링'],['ZBrush',null,'3D 조각 · 3D 프린팅 (리자몽 가습기)'],['Blender',null,'3D 모델링 (랜덤 피규어)']]],
+ ['AI',[['Claude (AI)',null,'상세페이지 제작']]]];
+document.getElementById('tools').innerHTML=skills.map(([g,list])=>`<li class="sg">${g}</li>`+list.map(([n,v,d])=>v==null?`<li class="nobar"><span class="tn"><b>${n}</b><small>${d}</small></span></li>`:`<li><span class="tn"><b>${n}</b><small>${d}</small></span><span class="bar"><i style="--w:${v}%"></i></span><em class="num">${v}</em></li>`).join('')).join('');
 const row=(d,t)=>`<li><time>${d}</time><span>${esc(t)}</span></li>`;
 document.getElementById('edu').innerHTML=ev.filter(e=>e[1]==='학력').map(e=>row(e[0],e[2])).join('');
 const awardLink={'남동구':'#video','부평':'부평 2023'};
