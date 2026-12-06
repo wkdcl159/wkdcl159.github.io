@@ -41,6 +41,18 @@ header.top .wrap{display:flex;align-items:center;justify-content:space-between;h
 nav ul{display:flex;gap:clamp(14px,3vw,32px);list-style:none;margin:0;padding:0}
 nav a{text-decoration:none;font-size:15px;color:var(--sub);transition:color .15s}
 nav a:hover,nav a.on{color:var(--ink)}
+nav{min-width:0;flex:1;display:flex;justify-content:flex-end}
+nav ul{overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+nav ul::-webkit-scrollbar{display:none}
+nav li{flex:0 0 auto}
+.brand{flex:0 0 auto}
+@media (max-width:700px){
+ header.top .wrap{height:56px;gap:12px}
+ .brand span{display:none}
+ .brand img{height:28px}
+ nav ul{gap:16px;padding-right:4px;mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent);-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 14px,#000 calc(100% - 14px),transparent);padding-left:14px}
+ nav a{font-size:14px}
+}
 
 /* hero */
 .hero{padding-top:clamp(72px,12vw,150px);padding-bottom:clamp(56px,8vw,96px)}
