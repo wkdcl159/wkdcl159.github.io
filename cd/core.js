@@ -319,7 +319,7 @@ function makeCore() {
       pos = Math.round(t * sr);
       for (const k of ['mel', 'echo', 'bass', 'chord']) st[k] = { i: 0, ph: 0, a: 0 };
       st.poly = { i: 0, on: [] }; if (song.comp) while (st.poly.i < song.comp.length && song.comp[st.poly.i].t < t) { const x = song.comp[st.poly.i++]; if (x.t + x.d > t + .03) st.poly.on.push({ x, ph: 0, a: 0, f: 0 }); }
-      st.drum = { i: 0, cur: { k: null, s: null, h: null }, reg: 1, c: 0, out: 1, kp: 0 }; st.crush = { n: 0, v: 0 }; st.hp = { x: 0, y: 0 };
+      st.drum = { i: 0, cur: { k: null, s: null, h: null }, reg: 1, c: 0, out: 1, kp: 0 }; st.crush = { n: 1, v: 0, e: 0, o: 0, z: [0, 0, 0, 0] }; st.hp = { x: 0, y: 0 };
       while (st.drum.i < song.drums.length && song.drums[st.drum.i].t < t) st.drum.i++;
     };
     const blep = (t, d) => t < d ? (t /= d, t + t - t * t - 1) : t > 1 - d ? (t = (t - 1) / d, t * t + t + t + 1) : 0;
@@ -336,8 +336,10 @@ function makeCore() {
         if (x) { const a = t - x.t; s.f = hz(x.m + 12 * o.oct) * (o.vib && a > .22 ? 1 + .006 * Math.sin(2 * Math.PI * 6 * (a - .22)) : 1); g = Math.round(BAYER * (x.e && o.poly ? x.e[Math.min(x.e.length - 1, Math.floor(a / .06))] : x.v * (.62 + .38 * Math.exp(-Math.floor(a * 60) / 14)))) / BAYER; if (x.d - a < .012) g = 0; }
         s.a += Math.max(-edge, Math.min(edge, g - s.a)); return s.a > 0 && s.f ? wave(s, s.f, mel.w) * s.a * gain : 0;
       };
+      // [samples per second, volume steps each side of zero]
+      const GR = [[16000, 31], [11025, 15], [8000, 7], [5500, 3]][o.grade ?? 1], clp = 1 - Math.exp(-2 * Math.PI * GR[0] * .75 / sr), fall = Math.exp(-1 / (.18 * sr)), olp = 1 - Math.exp(-2 * Math.PI * Math.min(9000, GR[0] * .9) / sr);
       for (let i = 0; i < n; i++, pos++) {
-        const t = pos / sr; let y = 0;
+        const t = pos / sr; let y = 0, crushed = 0;
         if (mel.v) { y += lead(st.mel, t, .3 * mel.v); if (o.echo) y += lead(st.echo, t - dly, .3 * mel.v * .3); }
         if (o.poly && song.comp) {
           const P = st.poly; while (P.i < song.comp.length && song.comp[P.i].t <= t) P.on.push({ x: song.comp[P.i++], ph: 0, a: 0, f: 0 });
@@ -365,11 +367,16 @@ function makeCore() {
           if (c.k) { const a = t - c.k.t; if (a < .13) { d.kp += (45 + 140 * Math.exp(-a * 38)) / sr; const p = d.kp % 1; y += (p < .5 ? 4 * p - 1 : 3 - 4 * p) * .5 * c.k.v * dr * (1 - a / .13); if (a < .008) { nv = Math.max(nv, .4); rate = rate || 5000; } } }
           if (nv) { d.c += rate / sr; while (d.c >= 1) { d.c -= 1; const b = (d.reg ^ (d.reg >> 1)) & 1; d.reg = d.reg >> 1 | b << 14; d.out = d.reg & 1 ? 1 : -1; } y += d.out * Math.round(nv * 15) / 15 * .26 * dr; }
         }
-        if (o.mix && orig) { // the source itself, crushed to a low rate and few levels
-          const c = st.crush; c.n += 9000 / sr; if (c.n >= 1) { c.n -= 1; const j = Math.floor(t * origSr); c.v = Math.round((orig[j] || 0) * 14) / 14; } y += c.v * o.mix * .8;
+        if (o.mix && orig) { // degrade the recording itself: narrow it, even out its level, then few samples and few volume steps
+          const c = st.crush, p = t * origSr, j = Math.floor(p), z = c.z; let x = orig[j] || 0; x += ((orig[j + 1] || 0) - x) * (p - j);
+          for (let k = 0; k < 4; k++) x = z[k] += clp * (x - z[k]);
+          c.e = Math.max(Math.abs(x), c.e * fall); c.n += GR[0] / sr;
+          if (c.n >= 1) { c.n -= 1; const v = Math.tanh(x * 1.15 * (.9 / Math.max(c.e, .07)) ** .65); c.v = Math.round(v * GR[1]) / GR[1]; }
+          c.o += olp * (c.v - c.o); crushed = c.o * o.mix * .82;
         }
         const h = st.hp; h.y = y - h.x + .996 * h.y; h.x = y;
-        let z = h.y * .95; if (o.poly && song.comp) z = h.l = (h.l || 0) + lp * (z - (h.l || 0)); out[i] = z > .8 ? .8 + .2 * Math.tanh((z - .8) * 5) : z < -.8 ? -.8 + .2 * Math.tanh((z + .8) * 5) : z;
+        let z = h.y * .95; if (o.poly && song.comp) z = h.l = (h.l || 0) + lp * (z - (h.l || 0));
+        z += crushed; out[i] = z > .8 ? .8 + .2 * Math.tanh((z - .8) * 5) : z < -.8 ? -.8 + .2 * Math.tanh((z + .8) * 5) : z;
       }
     };
     return { seek, render, get time() { return pos / sr; } };
