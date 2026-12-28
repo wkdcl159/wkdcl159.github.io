@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>8비트 음악 변환기</title>
+<meta name="claude:search" content="A tool that turns an uploaded song into 8-bit chiptune music. It transcribes melody, chords, bass and drums in the browser, then replays them on four retro game console sound channels. Blue-sky pixel game screen with a scrolling piano roll, channel mixer, presets, original/8-bit comparison and MP3, WAV and MIDI export. Also known as 8bit converter, chiptune maker, NES music converter.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="../img/favicon.png">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#6cb2ff,#16224f);--ink:light-dark(#10183a,#f1f4ff);--card:light-dark(#fff,#22306b);--line:light-dark(#10183a,#0a1030);--red:#d92b3a;--soft:light-dark(#dcecff,#33438a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,button,.file,select,.px{font-family:Galmuri11,"IBM Plex Sans KR",sans-serif}
+main,header{max-width:1000px;margin:auto;padding:0 16px}
+button,.file,select{min-height:44px;font-size:16px;color:var(--ink);background:var(--card);border:3px solid var(--line);padding:6px 14px;cursor:pointer;box-shadow:0 4px 0 var(--line);border-radius:0}
+button:active,.file:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
+button[aria-pressed=true]{background:var(--ink);color:var(--card)}
+.hot{background:var(--red);color:#fff}
+button:disabled{opacity:.5;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid #ffd23e;outline-offset:2px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red);cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;justify-content:space-between;padding-top:18px;padding-bottom:16px}
+h1{font-size:clamp(24px,6.4vw,36px);line-height:1.1;margin:0}
+.file{display:inline-flex;align-items:center;position:relative}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+#scr{position:relative;border:4px solid var(--line);background:#5aa4fa}
+#cv{display:block;width:100%;height:300px;image-rendering:pixelated}
+#busy{position:absolute;inset:0;display:grid;place-content:center;gap:12px;text-align:center;background:#10183ae0;color:#fff;padding:20px}
+#busy[hidden]{display:none}#bar{width:min(260px,70vw);height:20px;border:3px solid #fff;padding:2px}#bar i{display:block;height:100%;width:0;background:#ffd23e}
+.now{display:flex;justify-content:space-between;gap:12px;padding-top:10px}#name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}#time{flex:none;font-variant-numeric:tabular-nums}
+.play{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.play #go{min-width:112px}.ab{display:flex}.ab button+button{margin-left:-3px}
+#info{margin:14px 0 0}#msg{margin:12px 0 0;background:#ffd23e;color:#10183a;border:3px solid var(--line);padding:8px 12px}#msg[hidden]{display:none}
+</style>
+<header><h1>8비트 음악 변환기</h1><label class="file hot">음악 파일 넣기<input id="file" type="file" accept="audio/*,video/mp4,.mp3,.wav,.m4a,.ogg,.flac,.aac"></label></header>
+<main>
+<div id="scr"><canvas id="cv" role="img" aria-label="멜로디, 화음, 베이스, 드럼이 게임 화면처럼 흘러가는 악보"></canvas><div id="busy" hidden><div class="px" id="bt" role="status">읽는 중</div><div id="bar"><i></i></div></div></div>
+<div class="now"><span id="name"></span><span id="time" class="px">0:00</span></div>
+<input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치">
+<div class="play"><button id="go" class="hot">재생</button><div class="ab" role="group" aria-label="비교해서 듣기"><button id="a8" aria-pressed="true">8비트</button><button id="ao" aria-pressed="false" disabled>원곡</button></div></div>
+<p id="msg" role="alert" hidden></p>
+<p id="info"></p>
+
+<style>
+h2{font-size:24px;line-height:1.2;margin:36px 0 12px}
+.row{display:flex;flex-wrap:wrap;gap:12px 10px}
+.ch{display:grid;grid-template-columns:112px minmax(0,1fr) 128px;gap:12px;align-items:center;padding:8px 12px;background:var(--card);border:3px solid var(--line);margin-bottom:-3px}
+.ch button{box-shadow:none;border:0;background:none;text-align:left;padding:0;display:flex;gap:10px;align-items:center}.ch button:active{transform:none}
+.ch button i{width:20px;height:20px;border:3px solid var(--ink)}.ch button[aria-pressed=true]{background:none;color:inherit}.ch button[aria-pressed=true] i{background:var(--c)}.ch button[aria-pressed=false]{opacity:.6}
+.ch select{box-shadow:none;border-width:2px;width:100%;padding:6px}
+.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:20px}.opt label{display:grid;gap:4px;font-weight:600;align-content:start}.opt select{width:100%}
+@media(max-width:480px){.ch{grid-template-columns:92px minmax(0,1fr) 98px;gap:8px;padding:6px 8px}.ch select{font-size:16px;padding:4px}}
+footer{background:light-dark(#b8622c,#4a2a3f);color:#fff;margin-top:44px;border-top:12px solid light-dark(#3fa34a,#2c6b4c);padding:20px 16px 36px}footer p{max-width:968px;margin:0 auto 8px}
+</style>
+<h2>소리 고르기</h2>
+<div class="row" id="pre"></div>
+<h2>채널 조절</h2>
+<div id="mix"></div>
+<div class="opt">
+<label for="arp">화음 연주 방식<select id="arp"><option value="16">또르르 (16분음표)<option value="8">천천히 (8분음표)<option value="fast">지지직 (빠른 떨림)</select></label>
+<label for="oct">멜로디 높이<select id="oct"><option value="-1">한 옥타브 낮게<option value="0">원곡 그대로<option value="1">한 옥타브 높게</select></label>
+<label for="echo">멜로디 메아리<select id="echo"><option value="1">켜기<option value="">끄기</select></label>
+<label for="mx">원곡 섞기 (가사가 거칠게 들려요)<input id="mx" type="range" min="0" max="100" value="0" disabled></label>
+</div>
+<h2>저장하기</h2>
+<div class="row"><button id="mp3" class="hot">MP3 저장</button><button id="zip">WAV + MIDI 저장 (zip)</button></div>
+</main>
+<footer><p>파일은 이 기기 안에서만 분석하고 어디에도 올리지 않아요.</p><p>멜로디가 또렷하고 악기가 적은 곡일수록 원곡과 비슷하게 나와요. 랩이나 소리가 꽉 찬 곡은 ‘원곡 살리기’를 써 보세요.</p></footer>
+<script src="core.js"></script><script src="lame.min.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), core = makeCore(), OSR = 22050;
+// ---------- worker ----------
+const work = `const C=(${makeCore})();${typeof lamejs === 'function' ? lamejs : 'function lamejs(){}'};lamejs();(${function () {
+  const crcT = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ n >>> 1 : n >>> 1; return n >>> 0; });
+  const zip = files => {
+    const parts = [], cen = []; let off = 0, cs = 0;
+    for (const [name, d] of files) {
+      let c = ~0; for (let i = 0; i < d.length; i++) c = crcT[(c ^ d[i]) & 255] ^ c >>> 8; c = ~c >>> 0;
+      const nm = new TextEncoder().encode(name), h = new DataView(new ArrayBuffer(30)), e = new DataView(new ArrayBuffer(46));
+      h.setUint32(0, 0x04034b50, true); e.setUint32(0, 0x02014b50, true); e.setUint16(4, 20, true);
+      for (const [v, o] of [[h, 4], [e, 6]]) { v.setUint16(o, 20, true); v.setUint16(o + 2, 2048, true); v.setUint16(o + 8, 33, true); v.setUint32(o + 10, c, true); v.setUint32(o + 14, d.length, true); v.setUint32(o + 18, d.length, true); v.setUint16(o + 22, nm.length, true); }
+      e.setUint32(42, off, true); parts.push(h.buffer, nm, d); cen.push(e.buffer, nm); off += 30 + nm.length + d.length; cs += 46 + nm.length;
+    }
+    const z = new DataView(new ArrayBuffer(22)); z.setUint32(0, 0x06054b50, true); z.setUint16(8, files.length, true); z.setUint16(10, files.length, true); z.setUint32(12, cs, true); z.setUint32(16, off, true);
+    return new Blob([...parts, ...cen, z.buffer], { type: 'application/zip' });
+  };
+  onmessage = ({ data: q }) => {
+    const pg = (p, s) => postMessage({ id: q.id, p, s });
+    try {
+      if (q.op === 'analyze') return postMessage({ id: q.id, r: C.analyze(q.mid, q.side, q.sr, pg) });
+      const w = C.wav(q.song, q.o, q.orig, q.sr, p => pg(p * (q.op === 'mp3' ? .5 : .95), '8비트로 연주하는 중'));
+      if (q.op === 'zip') return postMessage({ id: q.id, r: zip([[q.name + '.wav', new Uint8Array(w)], [q.name + '.mid', C.midi(q.song, q.o)]]) });
+      const x = new Int16Array(w, 44), enc = new lamejs.Mp3Encoder(1, 44100, 160), out = [], B = 1152;
+      for (let i = 0; i < x.length; i += B) { const b = enc.encodeBuffer(x.subarray(i, i + B)); if (b.length) out.push(b); if (i / B % 200 === 0) pg(.5 + .5 * i / x.length, 'MP3로 담는 중'); }
+      out.push(enc.flush()); postMessage({ id: q.id, r: new Blob(out, { type: 'audio/mpeg' }) });
+    } catch (e) { postMessage({ id: q.id, e: String(e) }); }
+  };
+}})();`;
+let wk, jobs = {}, seq = 0;
+const stopWork = () => { wk?.terminate(); wk = null; for (const j of Object.values(jobs)) j.no({ stale: true }); jobs = {}; };
+const run = (q, tr = []) => new Promise((ok, no) => {
+  if (!wk) {
+    wk = new Worker(URL.createObjectURL(new Blob([work], { type: 'text/javascript' })));
+    wk.onmessage = ({ data: d }) => { const j = jobs[d.id]; if (!j) return; if (d.p != null) return busy(d.s, d.p); delete jobs[d.id]; d.e ? j.no(Error(d.e)) : j.ok(d.r); };
+    wk.onerror = e => { const all = Object.values(jobs); jobs = {}; wk = null; all.forEach(j => j.no(Error(e.message))); };
+  }
+  q.id = ++seq; jobs[q.id] = { ok, no }; wk.postMessage(q, tr);
+});
+const busy = (s, p) => { $('busy').hidden = s == null; if (s != null) { $('bt').textContent = s; $('bar').firstChild.style.width = Math.round(p * 100) + '%'; } };
+const say = t => { $('msg').hidden = !t; $('msg').textContent = t || ''; };
+
+// ---------- sample tune (written for this page) ----------
+const demo = () => {
+  const b = 60 / 138, melody = [], bass = [], chords = [], drums = [];
+  const L = [[0, 76, 1], [1, 79, .5], [1.5, 81, 1], [2.5, 79, .5], [3, 76, 1], [4, 72, .5], [4.5, 74, .5], [5, 76, 1.5], [6.5, 74, .5], [7, 72, 1], [8, 69, 1], [9, 72, .5], [9.5, 74, 1], [10.5, 72, .5], [11, 69, 1], [12, 71, .5], [12.5, 74, .5], [13, 79, 1.5], [14.5, 78, .5], [15, 74, 1],
+    [16, 76, 1], [17, 79, .5], [17.5, 84, 1], [18.5, 83, .5], [19, 79, 1], [20, 81, .5], [20.5, 79, .5], [21, 76, 1.5], [22.5, 74, .5], [23, 76, 1], [24, 77, .5], [24.5, 76, .5], [25, 74, .5], [25.5, 72, .5], [26, 74, 1], [27, 71, 1], [28, 72, 3]];
+  const P = [[0, 0], [9, 1], [5, 0], [7, 0], [0, 0], [9, 1], [7, 0], [0, 0]];
+  for (let r = 0; r < 2; r++) {
+    const o = r * 32;
+    for (const [t, m, d] of L) melody.push({ t: (o + t) * b, d: d * b * .95, m, v: .9 });
+    P.forEach(([c, mn], i) => {
+      const t = o + i * 4, base = 55 + (c + 5) % 12; chords.push({ t: t * b, d: 4 * b, r: c, mn, m: [base, base + (mn ? 3 : 4), base + 7].map(x => x > 67 ? x - 12 : x).sort((x, y) => x - y), v: .8 });
+      for (let k = 0; k < 8; k++) bass.push({ t: (t + k / 2) * b, d: b * .42, m: 36 + (c > 7 ? c - 12 : c) + (k % 4 === 3 ? 12 : 0), v: .8 });
+      for (let k = 0; k < 4; k++) { drums.push({ t: (t + k) * b, k: k % 2 ? 's' : 'k', v: .9 }, { t: (t + k + .5) * b, k: 'h', v: .8 }); if (k === 2) drums.push({ t: (t + 2.5) * b, k: 'k', v: .8 }); }
+    });
+  }
+  drums.sort((x, y) => x.t - y.t); return { dur: 64 * b, bpm: 138, key: 'C 장조', beat: b, melody, bass, chords, drums };
+};
+
+// ---------- settings ----------
+const CH = [['mel', '멜로디', '#ffd23e', .25], ['chord', '화음', '#ffffff', .125], ['bass', '베이스', '#f0803c', 'tri'], ['drum', '드럼', '#d92b3a']];
+const W = [['0.125', '얇게'], ['0.25', '또렷하게'], ['0.5', '둥글게'], ['tri', '부드럽게'], ['saw', '거칠게']];
+const base = () => ({ mel: { on: true, v: .9, w: .25 }, chord: { on: true, v: .8, w: .125 }, bass: { on: true, v: .9, w: 'tri' }, drum: { on: true, v: .8 }, arp: '16', oct: 0, echo: true, vib: true, mix: 0 });
+const PRE = [['가정용 게임기', {}], ['휴대용 게임기', { mel: { w: .5 }, chord: { w: .25, v: .7 }, arp: '8', echo: false }], ['오락실', { mel: { w: 'saw' }, chord: { w: .5, v: .7 }, bass: { w: .25, v: .7 }, arp: 'fast' }], ['원곡 살리기', { mel: { v: .55 }, chord: { v: .4 }, bass: { v: .7 }, drum: { v: .7 }, mix: .75 }]];
+let o = base(), preset = 0;
+try { const s = JSON.parse(localStorage.getItem('chip-v1')); if (s?.o?.mel && s.o.drum) { o = Object.assign(base(), s.o); preset = s.preset; } } catch {}
+$('pre').innerHTML = PRE.map((p, i) => `<button data-p="${i}">${p[0]}</button>`).join('');
+$('mix').innerHTML = CH.map(([k, n, c, w]) => `<div class="ch" style="--c:${c}"><button id="on-${k}"><i></i>${n}</button><input id="v-${k}" type="range" min="0" max="100" aria-label="${n} 음량">${w ? `<select id="w-${k}" aria-label="${n} 음색">${W.map(x => `<option value="${x[0]}">${x[1]}`).join('')}</select>` : '<span>잡음 채널</span>'}</div>`).join('');
+let orig = null;
+const show = () => {
+  for (const [k, , , w] of CH) { $('on-' + k).setAttribute('aria-pressed', o[k].on); $('v-' + k).value = o[k].v * 100; if (w) $('w-' + k).value = o[k].w; }
+  $('arp').value = o.arp; $('oct').value = o.oct; $('echo').value = o.echo ? '1' : ''; $('mx').value = o.mix * 100; $('mx').disabled = !orig;
+  document.querySelectorAll('#pre button').forEach((b, i) => b.setAttribute('aria-pressed', i === preset));
+};
+const changed = (keep) => { if (!keep) preset = -1; show(); try { localStorage.setItem('chip-v1', JSON.stringify({ o, preset })); } catch {} };
+$('pre').onclick = e => { const i = e.target.dataset.p; if (i == null) return; const n = base(); n.oct = o.oct; for (const [k, v] of Object.entries(PRE[i][1])) typeof v === 'object' ? Object.assign(n[k], v) : n[k] = v; o = n; preset = +i; changed(true); say(+i === 3 && !orig ? '원곡 살리기는 음악 파일을 넣은 뒤에 원곡 소리가 섞여요.' : ''); };
+for (const [k, , , w] of CH) { $('on-' + k).onclick = () => { o[k].on = !o[k].on; changed(); }; $('v-' + k).oninput = e => { o[k].v = e.target.value / 100; changed(); }; if (w) $('w-' + k).onchange = e => { o[k].w = +e.target.value || e.target.value; changed(); }; }
+$('arp').onchange = e => { o.arp = e.target.value; changed(); }; $('oct').onchange = e => { o.oct = +e.target.value; changed(true); }; $('echo').onchange = e => { o.echo = !!e.target.value; changed(); }; $('mx').oninput = e => { o.mix = e.target.value / 100; changed(); };
+
+// ---------- player: blocks scheduled back to back ----------
+let song = demo(), title = '예시 곡', ctx, syn, playing = false, useOrig = false, at0 = 0, ctx0 = 0, nextT = 0, done = 0, live = new Set(), tick;
+const now = () => playing ? Math.max(at0, Math.min(song.dur, at0 + ctx.currentTime - ctx0)) : at0;
+const BL = 4096;
+const pump = () => {
+  if (!playing) return;
+  const ahead = document.hidden ? 2.6 : .3;
+  while (nextT < ctx.currentTime + ahead && done / ctx.sampleRate + at0 < song.dur + .3) {
+    const b = ctx.createBuffer(1, BL, ctx.sampleRate), x = b.getChannelData(0); syn.render(x, BL, o);
+    if (useOrig && orig) for (let i = 0; i < BL; i++) { const p = (at0 + (done + i) / ctx.sampleRate) * OSR, j = p | 0, f = p - j; x[i] = ((orig[j] || 0) * (1 - f) + (orig[j + 1] || 0) * f) * .85; }
+    const s = ctx.createBufferSource(); s.buffer = b; s.connect(ctx.destination); s.start(nextT); live.add(s); s.onended = () => live.delete(s);
+    done += BL; nextT = ctx0 + done / ctx.sampleRate;
+  }
+  if (now() >= song.dur) { stop(); at0 = 0; }
+};
+const stop = () => { if (playing) at0 = now(); playing = false; clearInterval(tick); live.forEach(s => { s.onended = null; try { s.stop(); } catch {} }); live.clear(); $('go').textContent = '재생'; };
+const start = async () => {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    ctx ??= new (window.AudioContext || webkitAudioContext)(); if (ctx.state !== 'running') await ctx.resume();
+  } catch { return say('소리를 켤 수 없어요. 재생을 한 번 더 눌러 주세요.'); }
+  if (playing) return;
+  syn = core.Synth(song, ctx.sampleRate, orig, OSR); syn.seek(at0); done = 0; ctx0 = nextT = Math.ceil((ctx.currentTime + .06) * ctx.sampleRate) / ctx.sampleRate;
+  playing = true; $('go').textContent = '멈춤'; tick = setInterval(pump, 40); pump();
+};
+const jump = t => { const p = playing; stop(); at0 = Math.max(0, Math.min(song.dur - .05, t)); if (p) start(); };
+$('go').onclick = () => playing ? stop() : start();
+$('seek').oninput = e => jump(e.target.value / 1000 * song.dur);
+const ab = v => { useOrig = v; $('ao').setAttribute('aria-pressed', v); $('a8').setAttribute('aria-pressed', !v); if (playing) jump(now()); };
+$('a8').onclick = () => ab(false); $('ao').onclick = () => ab(true);
+addEventListener('keydown', e => { if (e.code === 'Space' && !/BUTTON|SELECT|INPUT/.test(e.target.tagName)) { e.preventDefault(); $('go').click(); } });
+document.addEventListener('visibilitychange', pump);
+
+// ---------- loading a file ----------
+const load = () => {
+  $('name').textContent = title; $('ao').disabled = !orig; $('mp3').disabled = $('zip').disabled = false; at0 = 0; ab(false); show();
+  $('info').textContent = !orig ? '음악 파일을 넣으면 멜로디, 화음, 베이스, 드럼을 찾아서 8비트로 다시 연주해요. 지금은 예시 곡이에요.' : `${song.bpm} BPM, ${song.key}. 멜로디 음 ${song.melody.length}개, 화음 ${song.chords.length}개, 베이스 음 ${song.bass.length}개, 드럼 ${song.drums.length}번을 찾았어요.`;
+};
+let turn = 0;
+const take = async file => {
+  if (!file) return; const my = ++turn; stop(); stopWork(); say(''); busy('파일을 여는 중', .02);
+  try {
+    const raw = await file.arrayBuffer(); let buf;
+    try { const oc = new (window.OfflineAudioContext || webkitOfflineAudioContext)(2, 1, OSR); buf = await new Promise((ok, no) => { const p = oc.decodeAudioData(raw, ok, no); p?.catch?.(no); }); } catch { throw { t: '이 파일은 열 수 없어요. MP3, WAV, M4A, OGG 파일인지 확인해 주세요.' }; }
+    if (my !== turn) return;
+    if (buf.duration > 900) throw { t: '15분이 넘는 파일은 너무 길어요. 잘라서 넣어 주세요.' };
+    if (buf.duration < 2) throw { t: '너무 짧아요. 2초보다 긴 음악을 넣어 주세요.' };
+    const l = buf.getChannelData(0), r = buf.numberOfChannels > 1 ? buf.getChannelData(1) : l, n = l.length, mid = new Float32Array(n), side = r === l ? null : new Float32Array(n); let mx = 0;
+    for (let i = 0; i < n; i++) { mid[i] = (l[i] + r[i]) / 2; if (side) side[i] = (l[i] - r[i]) / 2; mx = Math.max(mx, Math.abs(mid[i])); }
+    if (mx < .001) throw { t: '소리가 거의 없는 파일이에요. 다른 파일을 넣어 주세요.' };
+    for (let i = 0; i < n; i++) { mid[i] /= mx; if (side) side[i] /= mx; }
+    const keep = mid.slice(), s = await run({ op: 'analyze', mid, side, sr: OSR }, side ? [mid.buffer, side.buffer] : [mid.buffer]);
+    if (my !== turn) return;
+    song = s; orig = keep; title = file.name.replace(/\.[^.]+$/, '');
+    const ms = s.melody.map(x => x.m).sort((a, b) => a - b); o.oct = ms.length && ms[ms.length >> 1] < 63 ? 1 : 0;
+    load(); if (!ms.length) say('멜로디를 찾지 못했어요. ‘원곡 살리기’로 들어 보세요.');
+  } catch (e) { if (e?.stale || my !== turn) return; say(e?.t || '분석하다가 멈췄어요. 더 짧은 파일로 다시 해 주세요.'); }
+  busy(null);
+};
+$('file').onchange = e => { take(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); take(e.dataTransfer.files[0]); });
+
+// ---------- saving ----------
+const made = {};
+const save = async kind => {
+  const my = turn; say(''); $('mp3').disabled = $('zip').disabled = true;
+  try {
+    const sig = JSON.stringify([my, kind, o]), name = (title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || '음악') + ' 8bit';
+    if (made.sig !== sig) { busy('8비트로 연주하는 중', 0); made.blob = await run({ op: kind, song, o, orig: o.mix ? orig : null, sr: OSR, name }); made.sig = sig; busy(null); }
+    if (!window.claude) { // on an ordinary website the browser saves the file itself
+      const l = document.createElement('a'), u = URL.createObjectURL(made.blob); l.href = u; l.download = name + '.' + kind; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return say('파일을 저장했어요. 다운로드 폴더를 확인해 주세요.');
+    }
+    const d = await window.claude?.use('downloads'); if (!d) throw { code: 'unavailable' };
+    await d.save({ filename: name + '.' + kind, data: made.blob }); say('저장했어요.');
+  } catch (e) {
+    if (e?.stale) return; busy(null);
+    say(e?.code === 'declined' ? '저장을 취소했어요. 다시 누르면 바로 저장할 수 있어요.' : e?.code === 'rate_limited' ? '잠시 뒤에 다시 눌러 주세요.' : e?.code ? '이 화면에서는 저장할 수 없어요. 브라우저에서 이 페이지를 열어 주세요.' : '파일을 만들지 못했어요. 다시 눌러 주세요.');
+  } finally { if (my === turn) $('mp3').disabled = $('zip').disabled = false; }
+};
+$('mp3').onclick = () => save('mp3'); $('zip').onclick = () => save('zip');
+
+// ---------- the screen, drawn at one third size ----------
+const cv = $('cv'), g = cv.getContext('2d'), PX = 3, SPS = 30;
+// a walking cassette tape
+const HERO = ['pppppppppppp', 'pwwwwwwwwwwp', 'pttttttttttp', 'pwkkwwwwkkwp', 'pwkywwwwykwp', 'pwkkwwwwkkwp', 'pppppppppppp', '.pqqqqqqqqp.'], LEG = [['..kk....kk..', '..kkk...kkk.'], ['....kkkk....', '....kkkkk...']];
+const COL = { p: '#6a3fb5', q: '#4b2a8a', w: '#fff', t: '#ff7fa8', k: '#10183a', y: '#ffd23e' };
+const calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+const first = (a, t) => { let l = 0, h = a.length; while (l < h) { const m = l + h >> 1; if (a[m].t + (a[m].d || 0) < t) l = m + 1; else h = m; } return l; };
+const draw = () => {
+  requestAnimationFrame(draw);
+  const w = Math.round(cv.clientWidth / PX), h = 100; if (!w) return; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+  const t = now(), hx = Math.round(w * .28), X = s => Math.round(hx + (s - t) * SPS), t0 = t - hx / SPS - .1, t1 = t + (w - hx) / SPS + .1;
+  const m = getComputedStyle(document.body).backgroundColor.match(/\d+/g), night = m && +m[0] < 60, R = (c, x, y, a, b) => { g.fillStyle = c; g.fillRect(x, y, a, b); };
+  R(night ? '#16224f' : '#6cb2ff', 0, 0, w, h); R(night ? '#1f2f69' : '#93cbff', 0, 52, w, h);
+  for (let i = 0; i < 40; i++) { // far layer: stars or clouds
+    const x = ((i * 67 - t * 4) % 1340 + 1340) % 1340 - 30, y = 4 + i * 29 % 44;
+    if (night) R('#c9d4ff', Math.round(x / 1340 * w * 1.2), y, 1, 1);
+    else if (i % 4 === 0) { const q = Math.round(((i * 41 - t * 4) % (w + 40) + w + 40) % (w + 40)) - 30; if (i > w / 12) continue; R('#fff', q, y + 3, 22, 4); R('#fff', q + 4, y, 12, 3); R('#cfe6ff', q, y + 6, 22, 1); }
+  }
+  if (!song.lo) { const q = song.melody.map(x => x.m).sort((a, b) => a - b); song.lo = q[Math.floor(q.length * .02)] ?? 60; song.hi = Math.max(song.lo + 12, q[Math.floor(q.length * .98)] ?? 72); const u = song.bass.map(x => x.m); song.bl = u.length ? Math.min(...u) : 30; song.bh = u.length ? Math.max(song.bl + 5, ...u) : 40; }
+  // chords
+  for (let i = first(song.chords, t0); i < song.chords.length && song.chords[i].t < t1; i++) { const c = song.chords[i], x = X(c.t), e = X(c.t + c.d) - 1, hot = o.chord.on && t >= c.t && t < c.t + c.d; for (const k of c.m) R(hot ? '#fff' : night ? '#6f82c9' : '#d9ecff', x, 72 - Math.round((k - 55) * .9), e - x, 1); }
+  // ground follows the bass
+  const G = night ? ['#2c6b4c', '#4a2a3f', '#5d3750'] : ['#3fa34a', '#b8622c', '#d47a3c']; let gy = 88;
+  R(G[1], 0, 88, w, 12); R(G[0], 0, 87, w, 2);
+  for (let i = first(song.bass, t0); i < song.bass.length && song.bass[i].t < t1; i++) { const b = song.bass[i], x = X(b.t), e = Math.max(x + 2, X(b.t + b.d)), y = 86 - Math.round((b.m - song.bl) / (song.bh - song.bl) * 7), hot = o.bass.on && t >= b.t && t < b.t + b.d; if (hx >= x && hx < e) gy = y; R(hot ? '#ffa45c' : G[2], x, y, e - x, 100 - y); R(G[0], x, y, e - x, 2); R(G[1], e - 1, y + 2, 1, 100); }
+  // drums along the bottom edge
+  for (let i = first(song.drums, t0); i < song.drums.length && song.drums[i].t < t1; i++) { const d = song.drums[i], x = X(d.t), hot = o.drum.on && t >= d.t && t < d.t + .12; d.k === 'k' ? R(hot ? '#fff' : '#10183a', x, 95, 4, 4) : d.k === 's' ? R(hot ? '#fff' : '#d92b3a', x, 93, 3, 6) : R(hot ? '#fff' : '#ffd23e', x, 97, 1, 2); }
+  // melody blocks
+  let hop = 0;
+  for (let i = first(song.melody, t0); i < song.melody.length && song.melody[i].t < t1; i++) {
+    const n = song.melody[i], x = X(n.t), e = Math.max(x + 3, X(n.t + n.d) - 1), y = Math.round(54 - (Math.max(song.lo - 1, Math.min(song.hi + 1, n.m)) - song.lo) / (song.hi - song.lo) * 44), hot = o.mel.on && t >= n.t && t < n.t + n.d;
+    if (hot) hop = Math.max(0, Math.sin(Math.min(1, (t - n.t) / .28) * Math.PI)) * 9;
+    R('#10183a', x - 1, y - 1, e - x + 2, 6); R(hot ? '#fff' : '#ffd23e', x, y, e - x, 4); R(hot ? '#ffd23e' : '#e08a1c', x, y + 3, e - x, 1); if (!hot) R('#fff3b8', x, y, Math.max(1, e - x - 1), 1);
+  }
+  // hero
+  const y0 = Math.round(gy - 10 - (playing && !calm ? hop : 0)), rows = [...HERO, ...LEG[playing && !calm ? Math.floor(t * 8) % 2 : 0]];
+  rows.forEach((r, j) => { for (let i = 0; i < 12; i++) if (r[i] !== '.') R(COL[r[i]], hx - 6 + i, y0 + j, 1, 1); });
+  const f = s => Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); const s = f(t) + ' / ' + f(song.dur); if ($('time').textContent !== s) $('time').textContent = s;
+  if (document.activeElement !== $('seek') || playing) $('seek').value = t / song.dur * 1000;
+};
+load(); if (o.mix && !orig) show(); at0 = song.dur * .12; draw();
+}
+</script></body></html>
