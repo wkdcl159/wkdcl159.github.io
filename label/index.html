@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><title>CD 라벨 만들기</title>
+<meta name="claude:search" content="A CD and DVD label maker for A4 two-up label sheets with 118 mm discs and a 41 mm hole, plus wide side labels and thin strip labels. The person adds a picture and text, drags them on the disc, bends text around the circle, and saves a print-ready A4 PDF. Yellow stationery look. Also known as disc label designer or CD sticker printer template.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="../img/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=IBM+Plex+Sans+KR:wght@400;600&family=Black+Han+Sans&family=Jua&family=Nanum+Myeongjo:wght@700&family=Nanum+Pen+Script&family=Gothic+A1:wght@700&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/galmuri@2.40.3/dist/galmuri.css">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd52e,#2a2614);--ink:light-dark(#1b1a14,#fff6d6);--card:light-dark(#fff,#3a3520);--line:light-dark(#1b1a14,#8d8250);--mat:light-dark(#f3c100,#1c190c);--red:#e0322b}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "IBM Plex Sans KR",sans-serif;overflow-x:clip;word-break:keep-all;overflow-wrap:anywhere}
+h1,h2,button,.file{font-family:"Do Hyeon","IBM Plex Sans KR",sans-serif;font-weight:400}
+header,main{max-width:1120px;margin:auto;padding:0 16px}
+button,.file,select,input[type=text],input[type=number],textarea{min-height:44px;font-size:17px;color:var(--ink);background:var(--card);border:2px solid var(--line);border-radius:8px;padding:6px 14px}
+button,.file,select{cursor:pointer}select,input,textarea{font-family:inherit;font-size:16px;width:100%}
+button[aria-pressed=true]{background:var(--ink);color:var(--card)}.hot{background:var(--red);color:#fff;border-color:var(--red)}button:disabled{opacity:.45;cursor:default}
+:focus-visible,.file:focus-within{outline:3px solid var(--red);outline-offset:2px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--red)}input[type=color]{width:100%;height:44px;padding:4px;border:2px solid var(--line);border-radius:8px;background:var(--card)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding-top:16px;padding-bottom:12px}h1{font-size:clamp(30px,8vw,44px);line-height:1.05;margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px}.file{display:inline-flex;align-items:center;position:relative}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;font-size:0}
+main{display:grid;gap:20px 28px;grid-template-columns:minmax(0,1fr)}@media(min-width:900px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}#left{position:sticky;top:12px}}
+.tabs{display:flex;overflow-x:auto;gap:6px;padding-bottom:10px}.tabs button{flex:none}
+#stage{background:var(--mat);border-radius:14px;padding:6px;display:grid;place-items:center}#ed{display:block;width:100%;max-width:560px;touch-action:none;cursor:grab}
+.tools{margin-top:12px}#msg{background:var(--ink);color:var(--card);border-radius:8px;padding:8px 14px;margin:12px 0 0}#msg[hidden]{display:none}
+</style>
+<header><h1>CD 라벨 만들기</h1><button id="pdf" class="hot">인쇄용 PDF 저장</button></header>
+<main>
+<section id="left" aria-label="라벨 그리기">
+<div class="tabs" id="tabs"></div>
+<div id="stage"><canvas id="ed" aria-label="선택한 라벨. 글자와 그림을 끌어서 옮기세요"></canvas></div>
+<div class="row tools"><label class="file hot">그림 넣기<input type="file" id="pic" accept="image/*"></label><button id="addt">글자 넣기</button><button id="undo">되돌리기</button><button id="redo">다시 하기</button></div>
+<p id="msg" role="status" hidden></p>
+</section>
+<section aria-label="설정">
+<style>
+.box{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:14px}h2{font-size:23px;line-height:1.2;margin:0 0 10px}
+.g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.g .w{grid-column:1/-1}.g label{display:grid;gap:2px;font-weight:600;align-content:start}.g output{font-weight:400}
+.box button,.box select,.box input[type=text],textarea{background:var(--bg)}.box .hot{background:var(--red)}.box button[aria-pressed=true]{background:var(--ink)}
+#layers{display:grid;gap:6px;margin-bottom:12px}#layers button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+textarea{min-height:76px;resize:vertical}
+#sheet{display:block;width:100%;max-width:330px;margin:auto;background:#fff;cursor:pointer;border:1px solid #0003}
+.chk{display:flex!important;gap:10px!important;align-items:center;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--red);flex:none}
+ol{margin:0;padding-left:1.3em}li{margin-bottom:6px}p{margin:0 0 10px}
+</style>
+<div class="box"><h2>바탕</h2><div class="row" id="kinds" style="margin-bottom:10px"></div><div class="g"><label for="c1">바탕색<input type="color" id="c1"></label><label for="c2">무늬색<input type="color" id="c2"></label></div></div>
+<div class="box"><h2>글자와 그림</h2><div id="layers"></div><div id="prop"></div></div>
+<div class="box"><h2>용지 전체 보기</h2><p>칸을 누르면 그 라벨을 고칠 수 있어요.</p><canvas id="sheet" aria-label="A4 라벨 용지 전체 모습"></canvas>
+<div class="row" style="margin-top:12px"><button id="copy">CD 1을 CD 2에 복사</button><button id="wipe">이 라벨 비우기</button></div></div>
+<div class="box"><h2>인쇄 맞추기</h2><div class="g">
+<label for="ox">좌우로 옮기기 (mm)<input type="number" id="ox" step="0.5" min="-10" max="10" value="0" inputmode="decimal"></label><label for="oy">위아래로 옮기기 (mm)<input type="number" id="oy" step="0.5" min="-10" max="10" value="0" inputmode="decimal"></label>
+<label class="chk w" for="lines"><input type="checkbox" id="lines">칸 테두리 선도 인쇄하기 (시험 인쇄용)</label></div>
+<ol><li>먼저 테두리 선을 켜고 <b>일반 종이</b>에 뽑아 라벨지와 겹쳐 빛에 비춰 보세요.</li><li>인쇄 창에서 배율을 <b>100% (실제 크기)</b>로 고르세요. ‘용지에 맞춤’은 크기가 줄어들어요.</li><li>어긋난 만큼 위 숫자로 옮기세요. 오른쪽과 아래쪽이 +예요.</li><li>맞으면 선을 끄고 라벨지에 뽑으세요. 레이저용 라벨지는 레이저 프린터에만 넣으세요.</li></ol></div>
+</section></main>
+<script>
+{
+const $ = i => document.getElementById(i), esc = s => String(s).replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+// ---------- the sheet, in millimetres: 210 x 297, two 118 mm discs with 41 mm holes ----------
+const P = [{ id: 'd1', n: 'CD 1', k: 'disc', x: 105, y: 75 }, { id: 'd2', n: 'CD 2', k: 'disc', x: 105, y: 222 },
+  { id: 'b1', n: '넓은 라벨 1', k: 'wide', w: 123.3, h: 30.3, x: 22.95, y: 77.85, r: 90 }, { id: 'b2', n: '넓은 라벨 2', k: 'wide', w: 123.3, h: 30.3, x: 187.2, y: 220.3, r: 90 }];
+for (let i = 0; i < 8; i++) P.push({ id: 's' + (i + 1), n: '띠 ' + (i + 1), k: 'strip', w: 113.7, h: 5.45, x: i < 4 ? 179.05 + i * 5.45 : 14.75 + (i - 4) * 5.45, y: i < 4 ? 77.85 : 220.35, r: 90 });
+const RO = 59, RI = 20.5, part = id => P.find(p => p.id === id);
+const FONTS = [['Do Hyeon', '도현'], ['Black Han Sans', '굵은 한글'], ['Jua', '주아'], ['Gothic A1', '고딕'], ['Nanum Myeongjo', '명조'], ['Nanum Pen Script', '손글씨'], ['Galmuri11', '도트']];
+const KINDS = [['plain', '단색'], ['vinyl', '레코드'], ['pixel', '도트 하늘'], ['rays', '햇살'], ['check', '체크']];
+const uid = () => Math.random().toString(36).slice(2, 9);
+const T = (text, x, y, size, o = {}) => ({ id: uid(), t: 't', text, x, y, size, font: 'Do Hyeon', color: '#1b1a14', rot: 0, arc: '', ...o });
+const fresh = () => { const L = {}; for (const p of P) L[p.id] = { c1: '#ffffff', c2: '#dddddd', kind: 'plain', items: [] };
+  L.d1 = { c1: '#4aa3f5', c2: '#ffffff', kind: 'pixel', items: [T('노래 제목', 0, -37, 15, { font: 'Galmuri11', color: '#ffffff' }), T('가수 이름', 0, 33, 7, { font: 'Galmuri11', color: '#ffffff' }), T('8BIT MUSIC CD', 0, 0, 5, { font: 'Galmuri11', color: '#1b1a14', arc: 'down', r: 53 })] };
+  L.b1 = { c1: '#4aa3f5', c2: '#ffffff', kind: 'plain', items: [T('노래 제목', 0, 0, 13, { font: 'Galmuri11', color: '#ffffff' })] };
+  L.s1 = { c1: '#4aa3f5', c2: '#ffffff', kind: 'plain', items: [T('노래 제목  가수 이름', 0, 0, 3.4, { font: 'Galmuri11', color: '#ffffff' })] };
+  return { L, ox: 0, oy: 0 }; };
+let S = fresh(), cur = 'd1', sel = null, imgs = {}, past = [], next = [];
+
+// ---------- keeping work in this browser ----------
+let db; const idb = () => new Promise((ok, no) => { const r = indexedDB.open('cd-label', 1); r.onupgradeneeded = () => r.result.createObjectStore('k'); r.onsuccess = () => ok(r.result); r.onerror = no; });
+const put = (k, v) => { try { db?.transaction('k', 'readwrite').objectStore('k').put(v, k); } catch {} };
+const get = k => new Promise(ok => { try { const r = db.transaction('k').objectStore('k').get(k); r.onsuccess = () => ok(r.result); r.onerror = () => ok(); } catch { ok(); } });
+const pic = (id, url) => new Promise(ok => { const m = new Image(); m.onload = () => { imgs[id] = m; ok(m); }; m.onerror = () => ok(null); m.src = url; });
+let last = JSON.stringify(S), tm;
+const commit = () => { const j = JSON.stringify(S); if (j !== last) { past.push(last); if (past.length > 60) past.shift(); next = []; last = j; } put('state', j); hist(); };
+const soon = () => { clearTimeout(tm); tm = setTimeout(commit, 400); };
+const hist = () => { $('undo').disabled = !past.length; $('redo').disabled = !next.length; };
+const jump = (a, b) => { clearTimeout(tm); commit(); if (!a.length) return; b.push(last); last = a.pop(); S = JSON.parse(last); sel = S.L[cur].items.find(i => i.id === sel) ? sel : null; put('state', last); hist(); ui(); };
+
+// ---------- drawing (one routine for the editor, the sheet and the PDF) ----------
+const shape = (g, p, b = 0) => { g.beginPath(); if (p.k === 'disc') { g.arc(0, 0, RO + b, 0, 2 * Math.PI); g.moveTo(RI - b, 0); g.arc(0, 0, RI - b, 2 * Math.PI, 0, true); g.closePath(); } else { const w = p.w + 2 * b, h = p.h + (p.k === 'strip' ? 0 : 2 * b), r = p.k === 'strip' ? .6 : 1.5; g.moveTo(-w / 2 + r, -h / 2); g.arcTo(w / 2, -h / 2, w / 2, h / 2, r); g.arcTo(w / 2, h / 2, -w / 2, h / 2, r); g.arcTo(-w / 2, h / 2, -w / 2, -h / 2, r); g.arcTo(-w / 2, -h / 2, w / 2, -h / 2, r); g.closePath(); } };
+const backdrop = (g, p, l) => {
+  const w = p.k === 'disc' ? 124 : p.w + 6, h = p.k === 'disc' ? 124 : p.h + 6; g.fillStyle = l.c1; g.fillRect(-w / 2, -h / 2, w, h); g.fillStyle = g.strokeStyle = l.c2;
+  if (l.kind === 'vinyl') { g.lineWidth = .22; g.globalAlpha = .55; for (let r = 26; r < 90; r += 1.5) { g.beginPath(); g.arc(0, 0, r, 0, 7); g.stroke(); } g.globalAlpha = .16; for (const a of [-.9, 2.24]) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 90, a - .22, a + .22); g.fill(); } g.globalAlpha = 1; }
+  if (l.kind === 'rays') for (let i = 0; i < 12; i++) { g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, 100, i * Math.PI / 6, (i + .5) * Math.PI / 6); g.fill(); }
+  if (l.kind === 'check') { const s = p.k === 'strip' ? 2.725 : 7.6; for (let y = -10; y < 10; y++) for (let x = -26; x < 26; x++) if (x + y & 1) g.fillRect(x * s, y * s, s + .02, s + .02); }
+  if (l.kind === 'pixel') { const u = p.k === 'strip' ? .5 : 2, cl = [[-51, -9], [28, -16], [33, 13], [-46, 17]]; for (const [x, y] of cl) { g.fillRect(x, y, u * 10, u * 2); g.fillRect(x + u, y - u, u * 8, u); g.fillRect(x + u * 2, y - u * 2, u * 3, u); g.fillRect(x + u * 6, y - u * 2, u * 2, u); g.fillRect(x + u * 2.5, y - u * 3, u * 2, u); } }
+};
+const font = (i, s = i.size) => `${s}px "${i.font}", "IBM Plex Sans KR", sans-serif`;
+// text is laid out at ten times size, since canvases round very small type
+const item = (g, i) => {
+  g.save();
+  if (i.t === 'i') { const m = imgs[i.img]; if (m) { g.translate(i.x, i.y); g.rotate(i.rot * Math.PI / 180); const h = i.w * m.naturalHeight / m.naturalWidth; g.imageSmoothingEnabled = !i.pix; g.imageSmoothingQuality = 'high'; g.drawImage(m, -i.w / 2, -h / 2, i.w, h); } g.restore(); return; }
+  g.fillStyle = i.color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = font(i, i.size * 10);
+  if (i.arc) {
+    const up = i.arc === 'up', s = [...i.text.replace(/\n/g, ' ')], w = s.map(c => g.measureText(c).width / 10), tot = w.reduce((a, b) => a + b, 0); let a = -tot / 2 / i.r;
+    g.rotate(i.rot * Math.PI / 180); s.forEach((c, k) => { a += w[k] / 2 / i.r; g.save(); if (up) { g.rotate(a); g.translate(0, -i.r); } else { g.rotate(-a); g.translate(0, i.r); } g.scale(.1, .1); g.fillText(c, 0, 0); g.restore(); a += w[k] / 2 / i.r; });
+  } else { g.translate(i.x, i.y); g.rotate(i.rot * Math.PI / 180); g.scale(.1, .1); const ls = i.text.split('\n'); ls.forEach((t, k) => g.fillText(t, 0, (k - (ls.length - 1) / 2) * i.size * 12.5)); }
+  g.restore();
+};
+const label = (g, p, bleed) => { const l = S.L[p.id]; g.save(); shape(g, p, bleed); g.clip('evenodd'); backdrop(g, p, l); for (const i of l.items) item(g, i); g.restore(); };
+const blank = l => !l.items.length && l.kind === 'plain' && l.c1.toLowerCase() === '#ffffff';
+const page = (g, k, { lines, ox = 0, oy = 0, bleed = 1.2, pick }) => {
+  g.setTransform(k, 0, 0, k, 0, 0); g.fillStyle = '#fff'; g.fillRect(0, 0, 210, 297);
+  for (const p of P) { g.save(); g.translate(p.x + ox, p.y + oy); g.rotate((p.r || 0) * Math.PI / 180); if (!blank(S.L[p.id])) label(g, p, bleed); if (lines) { shape(g, p); g.lineWidth = .2; g.strokeStyle = '#888'; g.stroke(); } if (pick === p.id) { shape(g, p, .6); g.lineWidth = 1.4; g.strokeStyle = '#e0322b'; g.stroke(); } g.restore(); }
+};
+const ed = $('ed'), eg = ed.getContext('2d'), sg = $('sheet').getContext('2d'); let K = 1, queued;
+const view = p => p.k === 'disc' ? [124, 124] : p.k === 'wide' ? [130, 40] : [119, 16];
+const size = i => { if (i.t === 'i') { const m = imgs[i.img]; return [i.w, m ? i.w * m.naturalHeight / m.naturalWidth : i.w]; } eg.save(); eg.font = font(i, i.size * 10); const ls = i.text.split('\n'), w = Math.max(6, ...ls.map(t => eg.measureText(t).width / 10)); eg.restore(); return [w, ls.length * i.size * 1.25]; };
+const paint = () => { queued = 0; const p = part(cur), [vw, vh] = view(p), w = ed.clientWidth, d = Math.min(3, devicePixelRatio || 1), W = Math.round(w * d), H = Math.round(w * d * vh / vw); if (ed.width !== W || ed.height !== H) { ed.width = W; ed.height = H; } K = W / vw;
+  eg.setTransform(1, 0, 0, 1, 0, 0); eg.clearRect(0, 0, W, H); eg.setTransform(K, 0, 0, K, W / 2, H / 2);
+  eg.save(); eg.translate(.6, .9); shape(eg, p); eg.fillStyle = '#0003'; eg.fill('evenodd'); eg.restore(); label(eg, p, 0); shape(eg, p); eg.lineWidth = .25; eg.strokeStyle = '#0006'; eg.stroke();
+  const i = S.L[cur].items.find(x => x.id === sel); if (i) { eg.save(); eg.lineWidth = .5; eg.strokeStyle = '#e0322b'; eg.setLineDash([2, 1.4]); if (i.arc) { for (const r of [i.r - i.size * .65, i.r + i.size * .65]) { eg.beginPath(); eg.arc(0, 0, r, 0, 7); eg.stroke(); } } else { const [a, b] = size(i); eg.translate(i.x, i.y); eg.rotate(i.rot * Math.PI / 180); eg.strokeRect(-a / 2 - 1, -b / 2 - .5, a + 2, b + 1); } eg.restore(); }
+  const c = $('sheet'), sw = Math.round((c.clientWidth || 300) * d), sh = Math.round(sw * 297 / 210); if (c.width !== sw || c.height !== sh) { c.width = sw; c.height = sh; } page(sg, sw / 210, { lines: true, bleed: 0, pick: cur });
+};
+const draw = () => { queued ||= requestAnimationFrame(paint); };
+const face = i => { if (i.t === 't') document.fonts?.load(font(i, 40), i.text || '가').then(draw).catch(() => {}); };
+
+// ---------- controls ----------
+const me = () => S.L[cur].items.find(i => i.id === sel);
+const say = t => { $('msg').hidden = !t; $('msg').textContent = t || ''; };
+const ui = () => {
+  const strip = cur[0] === 's', big = P.filter(p => p.k !== 'strip').map(p => [p.id, p.n]).concat([[strip ? cur : 's1', '띠 라벨']]);
+  $('tabs').innerHTML = big.map(([i, n]) => `<button data-p="${i}" aria-pressed="${i === cur}">${n}</button>`).join('') + (strip ? P.filter(p => p.k === 'strip').map(p => `<button data-p="${p.id}" aria-pressed="${p.id === cur}">${p.n.slice(2)}</button>`).join('') : '');
+  const l = S.L[cur]; $('kinds').innerHTML = KINDS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${k === l.kind}">${n}</button>`).join(''); $('c1').value = l.c1; $('c2').value = l.c2; $('c2').disabled = l.kind === 'plain'; $('ox').value = S.ox; $('oy').value = S.oy; $('lines').checked = !!S.lines;
+  $('layers').innerHTML = [...l.items].reverse().map(i => `<button data-l="${i.id}" aria-pressed="${i.id === sel}">${i.t === 'i' ? '그림' : esc(i.text.replace(/\n/g, ' ') || '빈 글자')}</button>`).join('') || '<p>아직 비어 있어요. 그림이나 글자를 넣어 보세요.</p>';
+  l.items.forEach(face); props(); draw();
+};
+const rng = (id, n, v, a, b, s, u) => `<label for="${id}"><span>${n} <output id="${id}-o">${v}${u}</output></span><input type="range" id="${id}" min="${a}" max="${b}" step="${s}" value="${v}" data-u="${u}"></label>`;
+const props = () => {
+  const i = me(); if (!i) { $('prop').innerHTML = S.L[cur].items.length ? '<p>고치고 싶은 것을 위 목록이나 라벨에서 누르세요.</p>' : ''; return; }
+  const disc = part(cur).k === 'disc', r1 = x => Math.round(x * 10) / 10;
+  $('prop').innerHTML = '<div class="g">' + (i.t === 't' ? `<label class="w" for="text">글자<textarea id="text">${esc(i.text)}</textarea></label><label for="font">글꼴<select id="font">${FONTS.map(([f, n]) => `<option value="${f}"${f === i.font ? ' selected' : ''}>${n}`).join('')}</select></label><label for="color">글자색<input type="color" id="color" value="${i.color}"></label>${disc ? `<label class="w" for="arc">모양<select id="arc"><option value="">반듯하게<option value="up"${i.arc === 'up' ? ' selected' : ''}>둥글게 (위쪽을 따라)<option value="down"${i.arc === 'down' ? ' selected' : ''}>둥글게 (아래쪽을 따라)</select></label>` : ''}` + rng('size', '크기', r1(i.size), 1.5, 40, .1, 'mm') + (i.arc ? rng('r', '가운데서 거리', r1(i.r), 23, 57, .5, 'mm') : '')
+    : rng('w', '크기', r1(i.w), 5, 300, .5, 'mm') + `<label class="chk" for="pix"><input type="checkbox" id="pix"${i.pix ? ' checked' : ''}>도트 그림을 또렷하게</label>`) + rng('rot', '돌리기', Math.round(i.rot), -180, 180, 1, '°') +
+    `<div class="row w"><button id="mid">가운데로</button>${i.t === 'i' ? '<button id="fill">꽉 채우기</button>' : ''}<button id="upz">앞으로</button><button id="dnz">뒤로</button><button id="dup">복제</button><button id="del" class="hot">지우기</button></div></div>`;
+};
+$('tabs').onclick = e => { const p = e.target.dataset.p; if (p) { cur = p; sel = null; ui(); } };
+$('kinds').onclick = e => { const k = e.target.dataset.k; if (k) { const l = S.L[cur]; l.kind = k; if (k !== 'plain' && l.c1 === '#ffffff' && l.c2 === '#dddddd') [l.c1, l.c2] = { vinyl: ['#1b1a14', '#6b675a'], pixel: ['#4aa3f5', '#ffffff'], rays: ['#ffd52e', '#ff9d2e'], check: ['#ffffff', '#e0322b'] }[k]; commit(); ui(); } };
+for (const c of ['c1', 'c2']) $(c).oninput = e => { S.L[cur][c] = e.target.value; draw(); soon(); };
+$('layers').onclick = e => { const l = e.target.dataset.l; if (l) { sel = l; ui(); } };
+$('prop').addEventListener('input', e => { const i = me(), t = e.target; if (!i) return; const k = t.id;
+  if (t.type === 'range') { i[k] = +t.value; $(k + '-o').textContent = t.value + t.dataset.u; } else if (k === 'pix') i.pix = t.checked; else i[k] = t.value;
+  if (k === 'arc') { if (i.arc) { i.r ??= 50; i.rot = 0; if (i.size > 14) i.size = 7; } props(); } if (k === 'text' || k === 'font') { face(i); const b = $('layers').querySelector(`[data-l="${i.id}"]`); if (b) b.textContent = i.text.replace(/\n/g, ' ') || '빈 글자'; } draw(); soon(); });
+const cover = i => { const m = imgs[i.img], p = part(cur), w = p.k === 'disc' ? 2 * RO + 3 : p.w + 3, h = p.k === 'disc' ? w : p.h + 3; if (!m) return; i.w = Math.max(w, h * m.naturalWidth / m.naturalHeight); i.x = i.y = i.rot = 0; };
+$('prop').addEventListener('click', e => { const i = me(), k = e.target.id, a = S.L[cur].items, n = a.indexOf(i); if (!i || e.target.tagName !== 'BUTTON') return;
+  if (k === 'mid') { i.x = i.y = i.rot = 0; } if (k === 'fill') cover(i); if (k === 'upz' && n < a.length - 1) a.splice(n + 1, 0, a.splice(n, 1)[0]); if (k === 'dnz' && n) a.splice(n - 1, 0, a.splice(n, 1)[0]);
+  if (k === 'dup') { const c = { ...i, id: uid(), x: i.x + 4, y: i.y + 4, rot: i.arc ? i.rot + 40 : i.rot }; a.splice(n + 1, 0, c); sel = c.id; } if (k === 'del') { a.splice(n, 1); sel = null; } commit(); ui(); });
+$('addt').onclick = () => { const p = part(cur), l = S.L[cur], dark = parseInt(l.c1.slice(1, 3), 16) * .3 + parseInt(l.c1.slice(3, 5), 16) * .59 + parseInt(l.c1.slice(5, 7), 16) * .11 < 150; const t = T('글자', 0, p.k === 'disc' ? 40 : 0, p.k === 'disc' ? 9 : p.k === 'wide' ? 9 : 3.4, { color: dark ? '#ffffff' : '#1b1a14' }); l.items.push(t); sel = t.id; commit(); ui(); $('text').focus({ preventScroll: true }); $('text').select(); };
+const addPic = async f => { if (!f) return; say(''); const u = URL.createObjectURL(f), m = await pic('tmp', u); URL.revokeObjectURL(u); if (!m) return say('이 그림은 열 수 없어요. PNG나 JPG 파일로 넣어 주세요.');
+  const s = Math.min(1, 2400 / Math.max(m.naturalWidth, m.naturalHeight)), c = document.createElement('canvas'); c.width = Math.max(1, Math.round(m.naturalWidth * s)); c.height = Math.max(1, Math.round(m.naturalHeight * s)); c.getContext('2d').drawImage(m, 0, 0, c.width, c.height);
+  const url = c.toDataURL(/png|gif|webp/.test(f.type) ? 'image/png' : 'image/jpeg', .93), id = uid(); await pic(id, url); put('img-' + id, url); const i = { id: uid(), t: 'i', img: id, x: 0, y: 0, w: 100, rot: 0, pix: Math.max(c.width, c.height) <= 256 }; cover(i); S.L[cur].items.unshift(i); sel = i.id; commit(); ui();
+  if (part(cur).k === 'disc' && Math.min(c.width, c.height) < 700 && !i.pix) say('그림이 작아서 인쇄하면 조금 흐릴 수 있어요. 가로세로 1400픽셀이 넘으면 또렷해요.'); };
+$('pic').onchange = e => { addPic(e.target.files[0]); e.target.value = ''; };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); addPic(e.dataTransfer.files[0]); });
+$('undo').onclick = () => jump(past, next); $('redo').onclick = () => jump(next, past);
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); e.shiftKey ? jump(next, past) : jump(past, next); } });
+$('copy').onclick = () => { S.L.d2 = JSON.parse(JSON.stringify(S.L.d1)); for (const i of S.L.d2.items) i.id = uid(); cur = 'd2'; sel = null; commit(); ui(); say('CD 2에 똑같이 넣었어요.'); };
+$('wipe').onclick = () => { S.L[cur] = { c1: '#ffffff', c2: '#dddddd', kind: 'plain', items: [] }; sel = null; commit(); ui(); say('비웠어요. 되돌리기를 누르면 돌아와요.'); };
+for (const k of ['ox', 'oy']) $(k).onchange = e => { S[k] = Math.max(-10, Math.min(10, +e.target.value || 0)); e.target.value = S[k]; commit(); }; $('lines').onchange = e => { S.lines = e.target.checked; commit(); };
+$('sheet').onclick = e => { const b = $('sheet').getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 210, y = (e.clientY - b.top) / b.height * 297; const p = P.find(p => p.k === 'disc' ? Math.hypot(x - p.x, y - p.y) < RO : Math.abs(x - p.x) < p.h / 2 && Math.abs(y - p.y) < p.w / 2); if (p) { cur = p.id; sel = null; ui(); $('tabs').scrollIntoView({ block: 'start' }); } };
+
+// ---------- dragging, and two fingers to resize and turn ----------
+const at = e => { const b = ed.getBoundingClientRect(), [vw, vh] = view(part(cur)); return [(e.clientX - b.left) / b.width * vw - vw / 2, (e.clientY - b.top) / b.height * vh - vh / 2]; };
+const hit = ([x, y]) => [...S.L[cur].items].reverse().find(i => { if (i.arc) { eg.save(); eg.font = font(i, i.size * 10); const half = eg.measureText(i.text).width / 20 / i.r + .1; eg.restore(); let a = Math.atan2(y, x) - (i.arc === 'up' ? -1 : 1) * Math.PI / 2 - i.rot * Math.PI / 180; a = Math.atan2(Math.sin(a), Math.cos(a)); return Math.abs(Math.hypot(x, y) - i.r) < i.size * .8 && Math.abs(a) < half; } const [w, h] = size(i), a = -i.rot * Math.PI / 180, dx = x - i.x, dy = y - i.y; return Math.abs(dx * Math.cos(a) - dy * Math.sin(a)) < w / 2 + 1.5 && Math.abs(dx * Math.sin(a) + dy * Math.cos(a)) < h / 2 + 1; });
+const pt = new Map(); let g0;
+const grab = () => { const i = me(), v = [...pt.values()]; g0 = i && { i: { ...i }, v: v.map(p => [...p]) }; };
+ed.onpointerdown = e => { ed.setPointerCapture(e.pointerId); const p = at(e); if (!pt.size) { const h = hit(p); if ((h?.id || null) !== sel) { sel = h?.id || null; ui(); } } pt.set(e.pointerId, p); grab(); };
+ed.onpointermove = e => { if (!pt.has(e.pointerId)) return; pt.set(e.pointerId, at(e)); const i = me(), v = [...pt.values()]; if (!i || !g0) return; const [a] = v, [a0] = g0.v;
+  if (v.length > 1 && g0.v.length > 1) { const [, b] = v, [, b0] = g0.v, s = Math.hypot(b[0] - a[0], b[1] - a[1]) / (Math.hypot(b0[0] - a0[0], b0[1] - a0[1]) || 1), k = i.t === 'i' ? 'w' : 'size'; i[k] = Math.max(1.5, Math.min(300, g0.i[k] * s)); let r = g0.i.rot + (Math.atan2(b[1] - a[1], b[0] - a[0]) - Math.atan2(b0[1] - a0[1], b0[0] - a0[0])) * 180 / Math.PI; r = ((r + 540) % 360) - 180; i.rot = Math.abs(r) < 3 ? 0 : r; if (!i.arc) { i.x = g0.i.x + (a[0] + b[0] - a0[0] - b0[0]) / 2; i.y = g0.i.y + (a[1] + b[1] - a0[1] - b0[1]) / 2; } }
+  else if (i.arc) { i.rot = ((g0.i.rot + (Math.atan2(a[1], a[0]) - Math.atan2(a0[1], a0[0])) * 180 / Math.PI + 540) % 360) - 180; i.r = Math.max(23, Math.min(57, g0.i.r + Math.hypot(...a) - Math.hypot(...a0))); if (Math.abs(i.rot) < 2) i.rot = 0; }
+  else { i.x = g0.i.x + a[0] - a0[0]; i.y = g0.i.y + a[1] - a0[1]; if (Math.abs(i.x) < 1) i.x = 0; if (Math.abs(i.y) < 1) i.y = 0; } draw(); };
+ed.onpointerup = ed.onpointercancel = e => { pt.delete(e.pointerId); if (pt.size) grab(); else { g0 = null; commit(); props(); } };
+
+// ---------- A4 PDF at 350 dpi ----------
+const makePdf = async () => {
+  const fs = P.flatMap(p => S.L[p.id].items).filter(i => i.t === 't'); await Promise.all(fs.map(i => document.fonts?.load(font(i, 40), i.text || '가').catch(() => {})));
+  const k = 350 / 25.4, c = document.createElement('canvas'); c.width = Math.round(210 * k); c.height = Math.round(297 * k); page(c.getContext('2d'), k, { lines: S.lines, ox: S.ox, oy: S.oy });
+  const jpg = new Uint8Array(await (await new Promise((ok, no) => c.toBlob(b => b ? ok(b) : no(Error('blob')), 'image/jpeg', .96))).arrayBuffer()), en = new TextEncoder(), out = [], pos = []; let n = 0; const w = x => { const b = typeof x === 'string' ? en.encode(x) : x; out.push(b); n += b.length; }, obj = (i, s) => { pos[i] = n; w(`${i} 0 obj\n${s}`); };
+  const A = [595.276, 841.89], body = `q ${A[0]} 0 0 ${A[1]} 0 0 cm /I Do Q`; w('%PDF-1.4\n'); obj(1, '<</Type/Catalog/Pages 2 0 R/ViewerPreferences<</PrintScaling/None>>>>\nendobj\n'); obj(2, '<</Type/Pages/Kids[3 0 R]/Count 1>>\nendobj\n'); obj(3, `<</Type/Page/Parent 2 0 R/MediaBox[0 0 ${A[0]} ${A[1]}]/Resources<</XObject<</I 5 0 R>>>>/Contents 4 0 R>>\nendobj\n`); obj(4, `<</Length ${body.length}>>stream\n${body}\nendstream\nendobj\n`);
+  obj(5, `<</Type/XObject/Subtype/Image/Width ${c.width}/Height ${c.height}/ColorSpace/DeviceRGB/BitsPerComponent 8/Filter/DCTDecode/Length ${jpg.length}>>stream\n`); w(jpg); w('\nendstream\nendobj\n'); const x = n; w(`xref\n0 6\n0000000000 65535 f \n${[1, 2, 3, 4, 5].map(i => String(pos[i]).padStart(10, '0') + ' 00000 n \n').join('')}trailer<</Size 6/Root 1 0 R>>\nstartxref\n${x}\n%%EOF`); c.width = 1; return new Blob(out, { type: 'application/pdf' });
+};
+$('pdf').onclick = async () => { const b = $('pdf'); b.disabled = true; b.textContent = '만드는 중'; say('');
+  try { const f = await makePdf(), name = 'CD 라벨.pdf';
+    if (window.claude) { const d = await window.claude.use('downloads'); if (!d) throw { code: 'unavailable' }; await d.save({ filename: name, data: f }); }
+    else { const l = document.createElement('a'), u = URL.createObjectURL(f); l.href = u; l.download = name; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); }
+    say('PDF를 저장했어요. 인쇄할 때 배율은 100%로 고르세요.');
+  } catch (e) { say(e?.code === 'declined' ? '저장을 취소했어요.' : e?.code ? '이 화면에서는 저장할 수 없어요. 브라우저에서 열어 주세요.' : 'PDF를 만들지 못했어요. 다시 눌러 주세요.'); } b.disabled = false; b.textContent = '인쇄용 PDF 저장'; };
+
+const ro = new ResizeObserver(draw); ro.observe(ed); hist(); ui(); document.fonts?.ready.then(draw);
+(async () => { try { db = await idb(); const j = await get('state'); if (!j) return; const s = JSON.parse(j); if (!s?.L?.d1 || past.length) return; for (const i of P.flatMap(p => s.L[p.id]?.items || [])) if (i.t === 'i' && !imgs[i.img]) { const u = await get('img-' + i.img); if (u) await pic(i.img, u); } if (past.length) return; S = { ...fresh(), ...s }; last = JSON.stringify(S); ui(); } catch {} })();
+}
+</script></body></html>
