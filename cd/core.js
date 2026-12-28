@@ -321,6 +321,39 @@ function makeCore() {
     return { tune, comp, dur, bpm: Math.round(60 / beatLen), key: NAMES[key] + (minor ? ' 단조' : ' 장조'), beat: beatLen, melody, bass, chords, drums };
   }
 
+  // ---------- Degrade the recording, then clean the crackle out of it ----------
+  const GRADES = [[2, 40], [3, 32], [4, 26], [5, 22]]; // keep one sample in n; volume steps each side of zero
+  function degrade(x, sr, grade, progress = () => {}) {
+    const [D, Q] = GRADES[grade], n = x.length, T = 48, fc = .42 / D, h = new Float32Array(2 * T + 1); let hs = 0;
+    for (let i = -T; i <= T; i++) hs += h[i + T] = (i ? Math.sin(2 * Math.PI * fc * i) / (Math.PI * i) : 2 * fc) * (.5 + .5 * Math.cos(Math.PI * i / (T + 1)));
+    const lp = (a, step) => { const b = new Float32Array(n); for (let i = 0; i < n; i += step) { let s = 0; for (let k = -T; k <= T; k++) s += h[k + T] * (a[i + k] || 0); b[i] = s / hs; } return b; };
+    // even out loudness, keep one sample in D, round it to a few steps (finer steps when quiet)
+    const a = lp(x, D), held = new Float32Array(n), fall = Math.exp(-D / (.3 * sr)); let e = 0;
+    for (let i = 0; i < n; i += D) { const v = a[i]; e = Math.max(Math.abs(v), e * fall); const u = Math.tanh(v * 1.1 * (.85 / Math.max(e, .08)) ** .55), q = Math.sign(u) * (Math.round(Math.abs(u) ** .6 * Q) / Q) ** (1 / .6); for (let k = 0; k < D && i + k < n; k++) held[i + k] = q; }
+    progress(.3, '음질을 낮추는 중');
+    const b = lp(held, 1); progress(.5, '지지직거리는 소리를 지우는 중');
+    // rounding leaves a rough floor between the notes: keep what stands out in the spectrum, drop the floor
+    const N = 1024, H = 256, fft = FFT(N), w = hann(N), re = new Float32Array(N), im = new Float32Array(N), y = new Float32Array(n + N), mag = new Float32Array(N / 2 + 1), g = new Float32Array(N / 2 + 1), lm = new Float32Array(N / 2 + 1); let ref = 0;
+    for (let o = -N + H, c = 0; o < n; o += H, c++) {
+      for (let i = 0; i < N; i++) { re[i] = (b[o + i] || 0) * w[i]; im[i] = 0; } fft(re, im); let mx = 0;
+      for (let k = 0; k <= N / 2; k++) { mag[k] = Math.hypot(re[k], im[k]); if (mag[k] > mx) mx = mag[k]; } ref = Math.max(mx, ref * .995);
+      for (let k = 0; k <= N / 2; k++) { let m = 0; for (let j = Math.max(0, k - 14); j <= Math.min(N / 2, k + 14); j++) if (mag[j] > m) m = mag[j]; lm[k] = m; }
+      for (let k = 0; k <= N / 2; k++) { const s = (mag[k - 1] || mag[k]) * .25 + mag[k] * .5 + (mag[k + 1] || mag[k]) * .25, t = Math.min(1, (s / (lm[k] * .16 + ref * .012 + 1e-9)) ** 2); g[k] = t > g[k] ? g[k] + (t - g[k]) * .7 : g[k] + (t - g[k]) * .35; const v = .03 + .97 * g[k]; re[k] *= v; im[k] *= v; if (k && k < N / 2) { re[N - k] *= v; im[N - k] *= v; } }
+      for (let i = 0; i < N; i++) im[i] = -im[i]; fft(re, im); for (let i = 0; i < N; i++) if (o + i >= 0 && o + i < n) y[o + i] += re[i] / N * w[i] / 1.5;
+      if (c % 200 === 0) progress(.5 + .5 * Math.max(0, o) / n, '지지직거리는 소리를 지우는 중');
+    }
+    const out = new Int16Array(n); for (let i = 0; i < n; i++) out[i] = Math.max(-1, Math.min(1, y[i])) * 32767; return out;
+  }
+  // Stack chord tones under every melody note, moving in the same rhythm
+  function harmonize(song) {
+    const out = []; let i = 0;
+    for (const x of song.melody) {
+      while (i + 1 < song.chords.length && song.chords[i + 1].t <= x.t + .06) i++; const c = song.chords[i]; if (!c) break;
+      const pc = c.m.map(m => m % 12); let k = 0; for (let m = x.m - 3; m > x.m - 17 && k < 2; m--) if (pc.includes((m + 120) % 12)) { out.push({ ...x, m }); k++; m -= 2; }
+    }
+    return out;
+  }
+
   // ---------- Turn the recording itself into chip waves ----------
   // Split it into semitone bands and let each band's own oscillation flip a square wave. Pitch and timing come
   // straight from the recording, so nothing can drop out. Done once per song; playback only reads the result.
@@ -362,7 +395,7 @@ function makeCore() {
     const seek = t => {
       pos = Math.round(t * sr);
       for (const k of ['mel', 'echo', 'bass', 'chord']) st[k] = { i: 0, ph: 0, a: 0 };
-      st.poly = { i: 0, on: [] }; if (song.comp) while (st.poly.i < song.comp.length && song.comp[st.poly.i].t < t) { const x = song.comp[st.poly.i++]; if (x.t + x.d > t + .03) st.poly.on.push({ x, ph: 0, a: 0, f: 0 }); }
+      st.poly = { of: null };
       st.drum = { i: 0, cur: { k: null, s: null, h: null }, reg: 1, c: 0, out: 1, kp: 0 }; st.crush = { n: 1, v: 0, e: 0, o: 0, z: [0, 0, 0, 0] }; st.hp = { x: 0, y: 0 };
       while (st.drum.i < song.drums.length && song.drums[st.drum.i].t < t) st.drum.i++;
     };
@@ -372,7 +405,9 @@ function makeCore() {
     const wave = (s, f, w) => w === 'tri' ? (s.ph = (s.ph + f / sr) % 1, Math.round((s.ph < .5 ? 4 * s.ph - 1 : 3 - 4 * s.ph) * 7.5) / 7.5 * 1.5)
       : w === 'saw' ? (s.ph = (s.ph + f / sr) % 1, Math.round((2 * s.ph - 1) * 7) / 7 * .9) : pulse(s, f, w);
     seek(0);
+    const parts = o => o.harm ? song.harm ??= harmonize(song) : song.comp;
     const render = (out, n, o) => {
+      const PL = o.poly || o.harm ? parts(o) : null; if (PL !== st.poly.of) { st.poly = { i: 0, on: [], of: PL }; const t = pos / sr; if (PL) while (st.poly.i < PL.length && PL[st.poly.i].t < t) { const x = PL[st.poly.i++]; if (x.t + x.d > t + .03) st.poly.on.push({ x, ph: 0, a: 0, f: 0 }); } }
       const mel = { v: o.mel.on ? o.mel.v : 0, w: o.mel.w }, ch = { v: o.chord.on ? o.chord.v : 0, w: o.chord.w }, ba = { v: o.bass.on ? o.bass.v : 0, w: o.bass.w }, dr = o.drum.on ? o.drum.v : 0;
       const dly = song.beat * .75, step = o.arp === 'fast' ? 1 / 20 : o.arp === '8' ? song.beat / 2 : song.beat / 4, edge = 1 / (.003 * sr), lp = 1 - Math.exp(-2 * Math.PI * 7000 / sr);
       const lead = (s, t, gain) => {
@@ -380,15 +415,13 @@ function makeCore() {
         if (x) { const a = t - x.t; s.f = hz(x.m + 12 * o.oct) * (o.vib && a > .22 ? 1 + .006 * Math.sin(2 * Math.PI * 6 * (a - .22)) : 1); g = Math.round(BAYER * (x.e && o.poly ? x.e[Math.min(x.e.length - 1, Math.floor(a / .06))] : x.v * (.62 + .38 * Math.exp(-Math.floor(a * 60) / 14)))) / BAYER; if (x.d - a < .012 && !x.tie) g = 0; }
         s.a += Math.max(-edge, Math.min(edge, g - s.a)); return s.a > 0 && s.f ? wave(s, s.f, mel.w) * s.a * gain : 0;
       };
-      // [samples per second, volume steps each side of zero]
-      const GR = [[16000, 31], [11025, 15], [8000, 7], [5500, 3]][o.grade ?? 1], clp = 1 - Math.exp(-2 * Math.PI * GR[0] * .75 / sr), fall = Math.exp(-1 / (.18 * sr)), olp = 1 - Math.exp(-2 * Math.PI * Math.min(9000, GR[0] * .9) / sr);
       for (let i = 0; i < n; i++, pos++) {
         const t = pos / sr; let y = 0, crushed = 0;
         if (mel.v) { y += lead(st.mel, t, .3 * mel.v); if (o.echo) y += lead(st.echo, t - dly, .3 * mel.v * .3); }
-        if (o.poly && song.comp) {
-          const P = st.poly; while (P.i < song.comp.length && song.comp[P.i].t <= t) P.on.push({ x: song.comp[P.i++], ph: 0, a: 0, f: 0 });
+        if (PL) {
+          const P = st.poly; while (P.i < PL.length && PL[P.i].t <= t) P.on.push({ x: PL[P.i++], ph: 0, a: 0, f: 0 });
           for (let q = P.on.length - 1; q >= 0; q--) {
-            const s = P.on[q], x = s.x, a = t - x.t, g = a < x.d - .012 ? Math.round(BAYER * (x.e ? x.e[Math.min(x.e.length - 1, Math.floor(a / .06))] : x.v)) / BAYER : 0;
+            const s = P.on[q], x = s.x, a = t - x.t, g = a < x.d - (x.tie ? 0 : .012) ? Math.round(BAYER * (x.e ? x.e[Math.min(x.e.length - 1, Math.floor(a / .06))] : x.v)) / BAYER : 0;
             s.a += Math.max(-edge, Math.min(edge, g - s.a)); if (s.a <= 0 && a > x.d) { P.on.splice(q, 1); continue; }
             s.f ||= hz(x.m); if (ch.v && s.a > 0) y += wave(s, s.f, ch.w) * s.a * .16 * ch.v;
           }
@@ -411,15 +444,9 @@ function makeCore() {
           if (c.k) { const a = t - c.k.t; if (a < .13) { d.kp += (45 + 140 * Math.exp(-a * 38)) / sr; const p = d.kp % 1; y += (p < .5 ? 4 * p - 1 : 3 - 4 * p) * .5 * c.k.v * dr * (1 - a / .13); if (a < .008) { nv = Math.max(nv, .4); rate = rate || 5000; } } }
           if (nv) { d.c += rate / sr; while (d.c >= 1) { d.c -= 1; const b = (d.reg ^ (d.reg >> 1)) & 1; d.reg = d.reg >> 1 | b << 14; d.out = d.reg & 1 ? 1 : -1; } y += d.out * Math.round(nv * 15) / 15 * .26 * dr; }
         }
-        if (o.mix && orig) { // degrade the recording itself: narrow it, even out its level, then few samples and few volume steps
-          const c = st.crush, p = t * origSr, j = Math.floor(p), z = c.z; let x = orig[j] || 0; x += ((orig[j + 1] || 0) - x) * (p - j);
-          for (let k = 0; k < 4; k++) x = z[k] += clp * (x - z[k]);
-          c.e = Math.max(Math.abs(x), c.e * fall); c.n += GR[0] / sr;
-          if (c.n >= 1) { c.n -= 1; const v = Math.tanh(x * 1.15 * (.9 / Math.max(c.e, .07)) ** .65); c.v = Math.round(v * GR[1]) / GR[1]; }
-          c.o += olp * (c.v - c.o); crushed = c.o * o.mix * .82;
-        }
+        if (o.mix && song.cr) { const p = t * origSr, j = Math.floor(p), S = song.cr.x, u = S[j] || 0; crushed = (u + ((S[j + 1] || 0) - u) * (p - j)) / 32767 * o.mix * .8; }
         const h = st.hp; h.y = y - h.x + .996 * h.y; h.x = y;
-        let z = h.y * .95; if (o.poly && song.comp) z = h.l = (h.l || 0) + lp * (z - (h.l || 0));
+        let z = h.y * .95; if (PL) z = h.l = (h.l || 0) + lp * (z - (h.l || 0));
         z += crushed; if (o.sq && song.sq) { const p = t * 44100, j = Math.floor(p), S = song.sq, u = S[j] || 0; z += (u + ((S[j + 1] || 0) - u) * (p - j)) / 32767 * o.sq; } out[i] = z > .8 ? .8 + .2 * Math.tanh((z - .8) * 5) : z < -.8 ? -.8 + .2 * Math.tanh((z + .8) * 5) : z;
       }
     };
@@ -440,8 +467,8 @@ function makeCore() {
     const chunk = ev => { ev.sort((a, b) => a[0] - b[0] || a[1] - b[1]); const d = []; let p = 0; for (const [t, , ...b] of ev) { d.push(...vl(t - p)); for (const x of b) d.push(x); p = t; } d.push(0, 255, 47, 0); return [77, 84, 114, 107, ...u32(d.length), ...d]; };
     const us = Math.round(6e7 / bpm), T = [chunk([[0, 0, 255, 81, 3, us >> 16 & 255, us >> 8 & 255, us & 255]])];
     const tr = (c, pr, notes) => { const e = pr == null ? [] : [[0, 0, 192 | c, pr]]; for (const [t, d, m, v] of notes) { const a = tick(t), b = Math.max(a + 10, tick(t + d)); e.push([a, 2, 144 | c, m, Math.round(40 + 80 * v)], [b, 1, 128 | c, m, 0]); } T.push(chunk(e)); };
-    tr(0, 80, song.melody.map(x => [x.t, x.d, x.m + 12 * o.oct, x.v])); tr(1, 80, o.poly && song.comp ? song.comp.map(x => [x.t, x.d, x.m, x.v * .7]) : song.chords.flatMap(x => x.m.map(m => [x.t, x.d, m, x.v * .6]))); tr(2, 38, song.bass.map(x => [x.t, x.d, x.m, x.v])); tr(9, null, song.drums.map(x => [x.t, .06, { k: 36, s: 38, h: 42 }[x.k], x.v]));
+    tr(0, 80, song.melody.map(x => [x.t, x.d, x.m + 12 * o.oct, x.v])); tr(1, 80, o.harm ? (song.harm ??= harmonize(song)).map(x => [x.t, x.d, x.m, x.v * .6]) : o.poly && song.comp ? song.comp.map(x => [x.t, x.d, x.m, x.v * .7]) : song.chords.flatMap(x => x.m.map(m => [x.t, x.d, m, x.v * .6]))); tr(2, 38, song.bass.map(x => [x.t, x.d, x.m, x.v])); tr(9, null, song.drums.map(x => [x.t, .06, { k: 36, s: 38, h: 42 }[x.k], x.v]));
     return Uint8Array.from([77, 84, 104, 100, 0, 0, 0, 6, 0, 1, 0, T.length, PPQ >> 8, PPQ & 255, ...[].concat(...T)]);
   }
-  return { analyze, squared, Synth, wav, midi };
+  return { analyze, squared, degrade, Synth, wav, midi };
 }

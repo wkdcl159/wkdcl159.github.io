@@ -55,11 +55,12 @@ footer{background:light-dark(#b8622c,#4a2a3f);color:#fff;margin-top:44px;border-
 </style>
 <h2>소리 고르기</h2>
 <div class="row" id="pre"></div>
-<div class="opt"><label for="grade">열화 정도 (열화한 소리에만)<select id="grade" disabled><option value="0">약하게 (6비트, 16,000Hz)<option value="1">보통 (5비트, 11,025Hz)<option value="2">강하게 (4비트, 8,000Hz)<option value="3">아주 강하게 (3비트, 5,500Hz)</select></label></div>
+<div class="opt"><label for="grade">열화 정도 (열화한 소리에만)<select id="grade" disabled><option value="0">약하게 (11,025Hz)<option value="1">보통 (7,350Hz)<option value="2">강하게 (5,512Hz)<option value="3">아주 강하게 (4,410Hz)</select></label></div>
 <h2>채널 조절</h2>
 <div id="mix"></div>
 <div class="opt">
 <label for="arp">화음 연주 방식 (4채널에서만)<select id="arp"><option value="16">또르르 (16분음표)<option value="8">천천히 (8분음표)<option value="fast">지지직 (빠른 떨림)</select></label>
+<label for="harm">화음 채널이 하는 일<select id="harm"><option value="1">멜로디에 화음 쌓기<option value="">원곡 반주 따라가기</select></label>
 <label for="oct">멜로디 높이<select id="oct"><option value="-1">한 옥타브 낮게<option value="0">원곡 그대로<option value="1">한 옥타브 높게</select></label>
 <label for="echo">멜로디 메아리<select id="echo"><option value="1">켜기<option value="">끄기</select></label>
 <label for="sq">변신한 소리 크기<input id="sq" type="range" min="0" max="100" value="0" disabled></label>
@@ -68,8 +69,8 @@ footer{background:light-dark(#b8622c,#4a2a3f);color:#fff;margin-top:44px;border-
 <h2>저장하기</h2>
 <div class="row"><button id="mp3" class="hot">MP3 저장</button><button id="zip">WAV + MIDI 저장 (zip)</button></div>
 </main>
-<footer><p>‘게임기로 변신’은 원곡의 소리 물결을 그대로 따라가면서 음색만 게임기의 네모난 파형으로 바꿔요. ‘원곡 열화’는 음색은 두고 음질만 낮춰요.</p><p>파일은 이 기기 안에서만 분석하고 어디에도 올리지 않아요.</p><p>게임기 소리로 연주할 때 음은 Spotify가 공개한 채보 AI ‘Basic Pitch’가 찾아요. 악기가 적고 멜로디가 또렷한 곡일수록 정확해요. </p></footer>
-<script src="core.js?v=8"></script><script src="lame.min.js"></script>
+<footer><p>‘게임기로 변신’은 원곡의 소리 물결을 그대로 따라가면서 음색만 게임기의 네모난 파형으로 바꿔요. ‘깨끗한 열화’는 원곡의 음질을 확 낮춘 다음 지지직거리는 잡음을 지워요. 거기에 멜로디를 게임기 소리로 화음까지 쌓아 얹어요.</p><p>파일은 이 기기 안에서만 분석하고 어디에도 올리지 않아요.</p><p>게임기 소리로 연주할 때 음은 Spotify가 공개한 채보 AI ‘Basic Pitch’가 찾아요. 악기가 적고 멜로디가 또렷한 곡일수록 정확해요. </p></footer>
+<script src="core.js?v=9"></script><script src="lame.min.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), core = makeCore(), OSR = 22050;
@@ -92,6 +93,7 @@ const work = `const C=(${makeCore})();${typeof lamejs === 'function' ? lamejs : 
     const pg = (p, s) => postMessage({ id: q.id, p, s });
     try {
       if (q.op === 'analyze') return postMessage({ id: q.id, r: C.analyze(q.mid, q.side, q.sr, (p, s) => pg(q.ai ? .75 + .25 * p : p, s), q.ai) });
+      if (q.op === 'degrade') { const x = C.degrade(q.orig, q.sr, q.grade, pg); return postMessage({ id: q.id, r: { g: q.grade, x } }, [x.buffer]); }
       if (q.op === 'square') { const r = C.squared(q.orig, q.sr, q.tune, pg); return postMessage({ id: q.id, r }, [r.buffer]); }
       const w = C.wav(q.song, q.o, q.orig, q.sr, p => pg(p * (q.op === 'mp3' ? .5 : .95), '8비트로 연주하는 중'));
       if (q.op === 'zip') return postMessage({ id: q.id, r: zip([[q.name + '.wav', new Uint8Array(w)], [q.name + '.mid', C.midi(q.song, q.o)]]) });
@@ -116,7 +118,7 @@ const run = (q, tr = []) => new Promise((ok, no) => {
   }
   q.id = ++seq; jobs[q.id] = { ok, no }; wk.postMessage(q, tr);
 });
-const busy = (s, p) => { $('busy').hidden = s == null; if (s != null) { $('bt').textContent = s; $('bar').firstChild.style.width = Math.round(p * 100) + '%'; } };
+const busy = (s, p) => { $('busy').hidden = s == null; $('go').disabled = s != null && !playing; if (s != null) { $('bt').textContent = s; $('bar').firstChild.style.width = Math.round(p * 100) + '%'; } };
 const say = t => { $('msg').hidden = !t; $('msg').textContent = t || ''; };
 
 // ---------- sample tune (written for this page) ----------
@@ -140,25 +142,25 @@ const demo = () => {
 // ---------- settings ----------
 const CH = [['mel', '멜로디', '#ffd23e', .25], ['chord', '화음', '#ffffff', .125], ['bass', '베이스', '#f0803c', 'tri'], ['drum', '드럼', '#d92b3a']];
 const W = [['0.125', '얇게'], ['0.25', '또렷하게'], ['0.5', '둥글게'], ['tri', '부드럽게'], ['saw', '거칠게']];
-const base = () => ({ mel: { on: true, v: .9, w: .25 }, chord: { on: true, v: .9, w: .5 }, bass: { on: true, v: .9, w: 'tri' }, drum: { on: true, v: .8 }, arp: '16', oct: 0, echo: false, vib: true, mix: 0, sq: 0, grade: 1, poly: true });
+const base = () => ({ mel: { on: true, v: .9, w: .25 }, chord: { on: true, v: .9, w: .5 }, bass: { on: true, v: .9, w: 'tri' }, drum: { on: true, v: .8 }, arp: '16', oct: 0, echo: false, vib: true, mix: 0, sq: 0, grade: 2, harm: false, poly: true });
 const OFF = { mel: { on: false }, chord: { on: false }, bass: { on: false }, drum: { on: false } };
-const PRE = [['게임기로 변신', { ...OFF, drum: { on: true, v: .5 }, sq: 1 }], ['변신 + 목소리 조금', { ...OFF, drum: { on: true, v: .4 }, sq: .85, mix: .35 }], ['AI가 다시 연주', {}], ['단순한 4채널', { poly: false, chord: { w: .125, v: .8 }, echo: true }], ['오락실', { poly: false, mel: { w: 'saw' }, chord: { w: .5, v: .7 }, bass: { w: .25, v: .7 }, arp: 'fast', echo: true }], ['원곡 열화', { ...OFF, mix: 1 }]];
+const PRE = [['깨끗한 열화 + 멜로디 화음', { mel: { v: .55 }, chord: { v: .6, w: .25 }, bass: { v: .4 }, drum: { on: false }, harm: true, mix: .85 }], ['게임기로 변신', { ...OFF, drum: { on: true, v: .5 }, sq: 1 }], ['AI가 다시 연주', {}], ['단순한 4채널', { poly: false, chord: { w: .125, v: .8 }, echo: true }], ['오락실', { poly: false, mel: { w: 'saw' }, chord: { w: .5, v: .7 }, bass: { w: .25, v: .7 }, arp: 'fast', echo: true }], ['깨끗한 열화만', { ...OFF, mix: 1 }]];
 const setting = i => { const n = base(); for (const [k, v] of Object.entries(PRE[i][1])) typeof v === 'object' ? Object.assign(n[k], v) : n[k] = v; return n; };
 // the sample tune has no recording to degrade, so it opens on the chip sound; the first file switches to the saved (or default) choice
 let o = setting(2), preset = 2, waiting = { o: setting(0), preset: 0 };
-try { const s = JSON.parse(localStorage.getItem('chip-v5')); if (s?.o?.mel && s.o.drum) waiting = { o: Object.assign(base(), s.o), preset: s.preset }; } catch {}
+try { const s = JSON.parse(localStorage.getItem('chip-v6')); if (s?.o?.mel && s.o.drum) waiting = { o: Object.assign(base(), s.o), preset: s.preset }; } catch {}
 $('pre').innerHTML = PRE.map((p, i) => `<button data-p="${i}">${p[0]}</button>`).join('');
 $('mix').innerHTML = CH.map(([k, n, c, w]) => `<div class="ch" style="--c:${c}"><button id="on-${k}"><i></i>${n}</button><input id="v-${k}" type="range" min="0" max="100" aria-label="${n} 음량">${w ? `<select id="w-${k}" aria-label="${n} 음색">${W.map(x => `<option value="${x[0]}">${x[1]}`).join('')}</select>` : '<span>잡음 채널</span>'}</div>`).join('');
 let orig = null;
 const show = () => {
   for (const [k, , , w] of CH) { $('on-' + k).setAttribute('aria-pressed', o[k].on); $('v-' + k).value = o[k].v * 100; if (w) $('w-' + k).value = o[k].w; }
-  $('arp').value = o.arp; $('oct').value = o.oct; $('echo').value = o.echo ? '1' : ''; $('mx').value = o.mix * 100; $('mx').disabled = $('grade').disabled = $('sq').disabled = !orig; $('sq').value = o.sq * 100; $('grade').value = o.grade; $('arp').disabled = !!(o.poly && song.comp);
+  $('arp').value = o.arp; $('oct').value = o.oct; $('echo').value = o.echo ? '1' : ''; $('mx').value = o.mix * 100; $('mx').disabled = $('grade').disabled = $('sq').disabled = !orig; $('sq').value = o.sq * 100; $('grade').value = o.grade; $('arp').disabled = !!(o.harm || o.poly && song.comp); $('harm').value = o.harm ? '1' : '';
   document.querySelectorAll('#pre button').forEach((b, i) => b.setAttribute('aria-pressed', i === preset));
 };
-const changed = (keep) => { if (!keep) preset = -1; waiting = null; show(); needAI(); try { localStorage.setItem('chip-v5', JSON.stringify({ o, preset })); } catch {} };
+const changed = (keep) => { if (!keep) preset = -1; waiting = null; show(); needAI(); try { localStorage.setItem('chip-v6', JSON.stringify({ o, preset })); } catch {} };
 $('pre').onclick = e => { const i = e.target.dataset.p; if (i == null) return; say(''); const n = setting(i); if ((n.sq || n.mix) && !orig) return say('이 소리는 원곡을 바꿔서 만들어요. 음악 파일을 먼저 넣어 주세요.'); n.oct = o.oct; n.grade = o.grade; o = n; preset = +i; changed(true); };
 for (const [k, , , w] of CH) { $('on-' + k).onclick = () => { o[k].on = !o[k].on; changed(); }; $('v-' + k).oninput = e => { o[k].v = e.target.value / 100; changed(); }; if (w) $('w-' + k).onchange = e => { o[k].w = +e.target.value || e.target.value; changed(); }; }
-$('arp').onchange = e => { o.arp = e.target.value; changed(); }; $('oct').onchange = e => { o.oct = +e.target.value; changed(true); }; $('echo').onchange = e => { o.echo = !!e.target.value; changed(); }; $('sq').oninput = e => { o.sq = e.target.value / 100; changed(); }; $('grade').onchange = e => { o.grade = +e.target.value; changed(true); }; $('mx').oninput = e => { o.mix = e.target.value / 100; changed(); };
+$('arp').onchange = e => { o.arp = e.target.value; changed(); }; $('oct').onchange = e => { o.oct = +e.target.value; changed(true); }; $('echo').onchange = e => { o.echo = !!e.target.value; changed(); }; $('harm').onchange = e => { o.harm = !!e.target.value; changed(); }; $('sq').oninput = e => { o.sq = e.target.value / 100; changed(); }; $('grade').onchange = e => { o.grade = +e.target.value; changed(true); }; $('mx').oninput = e => { o.mix = e.target.value / 100; changed(); };
 
 // ---------- player: blocks scheduled back to back ----------
 let song = demo(), title = '예시 곡', ctx, syn, playing = false, useOrig = false, at0 = 0, ctx0 = 0, nextT = 0, done = 0, live = new Set(), tick;
@@ -193,7 +195,7 @@ const wake = async () => {
 let starting = false;
 const start = async () => {
   if (starting || playing) return;
-  if (!useOrig && !(o.sq && song.sq) && !(o.mix && orig) && !CH.some(([k]) => o[k].on && o[k].v > 0)) return say('모든 소리가 꺼져 있어요. 위의 ‘소리 고르기’에서 하나를 눌러 주세요.');
+  if (!useOrig && !(o.sq && song.sq) && !(o.mix && song.cr) && !CH.some(([k]) => o[k].on && o[k].v > 0)) return say('모든 소리가 꺼져 있어요. 위의 ‘소리 고르기’에서 하나를 눌러 주세요.');
   starting = true; const ok = await wake(); starting = false;
   if (!ok) return say('휴대폰이 소리를 막고 있어요. 재생을 한 번 더 눌러 보고, 그래도 안 되면 페이지를 새로고침해 주세요.');
   if (playing) return;
@@ -216,19 +218,23 @@ const load = again => {
 let sqBusy = false, turn = 0, sideOf = null, aiDone = false;
 // the note-reading AI runs once per song, the first time a chip voice is switched on
 const needSq = async () => {
-  if (!orig || song.sq || !o.sq || sqBusy) return;
-  const my = turn, was = playing; sqBusy = true; stop(); busy('게임기 파형으로 바꾸는 중', 0); $('mp3').disabled = $('zip').disabled = true;
-  try { const r = await run({ op: 'square', orig, sr: OSR, tune: song.tune }); if (my !== turn) return; song.sq = r; made.sig = null; }
+  const sq = o.sq && !song.sq, cr = o.mix && song.cr?.g !== o.grade; if (!orig || sqBusy || !(sq || cr)) return;
+  const my = turn, was = playing; sqBusy = true; stop(); busy('소리를 바꾸는 중', 0); $('mp3').disabled = $('zip').disabled = true;
+  try {
+    if (sq) { const r = await run({ op: 'square', orig, sr: OSR, tune: song.tune }); if (my !== turn) return; song.sq = r; }
+    while (o.mix && song.cr?.g !== o.grade) { const r = await run({ op: 'degrade', orig, sr: OSR, grade: o.grade }); if (my !== turn) return; song.cr = r; }
+    made.sig = null;
+  }
   catch (e) { if (e?.stale || my !== turn) return; say('소리를 바꾸다가 멈췄어요. 더 짧은 파일로 다시 해 주세요.'); }
   finally { sqBusy = false; }
-  busy(null); $('mp3').disabled = $('zip').disabled = false; if (was && song.sq) start();
+  busy(null); $('mp3').disabled = $('zip').disabled = false; if (was) start();
 };
 const needAI = async () => {
   await needSq();
-  if (!orig || aiDone || !o.poly || !CH.some(([k]) => k !== 'drum' && o[k].on)) return;
+  if (!orig || aiDone || !(o.poly || o.harm) || !CH.some(([k]) => k !== 'drum' && o[k].on)) return;
   const my = turn, was = playing; aiDone = true; stop(); busy('AI를 불러오는 중', .05); $('mp3').disabled = $('zip').disabled = true;
   let ai = null; try { ai = await listen(orig); } catch (e) { console.warn(e); } if (my !== turn) return;
-  if (ai) try { const s = await run({ op: 'analyze', mid: orig, side: sideOf, sr: OSR, ai }); if (my !== turn) return; s.sq = song.sq; song = s; made.sig = null; } catch (e) { if (my !== turn) return; ai = null; }
+  if (ai) try { const s = await run({ op: 'analyze', mid: orig, side: sideOf, sr: OSR, ai }); if (my !== turn) return; s.sq = song.sq; s.cr = song.cr; song = s; made.sig = null; } catch (e) { if (my !== turn) return; ai = null; }
   const p = at0; load(true); at0 = p; busy(null); if (!ai) say('이 기기에서는 AI를 쓸 수 없어서 간단한 방식으로 연주해요.'); else if (was) start();
 };
 const take = async file => {
@@ -259,7 +265,7 @@ const save = async kind => {
   const my = turn; say(''); $('mp3').disabled = $('zip').disabled = true;
   try {
     const sig = JSON.stringify([my, kind, o]), name = (title.replace(/[^\p{L}\p{N} ._-]/gu, '').trim() || '음악') + ' 8bit';
-    if (made.sig !== sig) { busy('8비트로 연주하는 중', 0); made.blob = await run({ op: kind, song, o, orig: o.mix ? orig : null, sr: OSR, name }); made.sig = sig; busy(null); }
+    if (made.sig !== sig) { busy('8비트로 연주하는 중', 0); made.blob = await run({ op: kind, song, o, orig: null, sr: OSR, name }); made.sig = sig; busy(null); }
     if (!window.claude) { // on an ordinary website the browser saves the file itself
       const l = document.createElement('a'), u = URL.createObjectURL(made.blob); l.href = u; l.download = name + '.' + kind; document.body.append(l); l.click(); l.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); return say('파일을 저장했어요. 다운로드 폴더를 확인해 주세요.');
     }
@@ -292,7 +298,7 @@ const draw = () => {
   }
   if (!song.lo) { const q = song.melody.map(x => x.m).sort((a, b) => a - b); song.lo = q[Math.floor(q.length * .02)] ?? 60; song.hi = Math.max(song.lo + 12, q[Math.floor(q.length * .98)] ?? 72); const u = song.bass.map(x => x.m); song.bl = u.length ? Math.min(...u) : 30; song.bh = u.length ? Math.max(song.bl + 5, ...u) : 40; }
   // chords
-  if (o.poly && song.comp) for (const c of song.comp) { if (c.t > t1) break; if (c.t + c.d < t0) continue; const x = X(c.t), e = Math.max(x + 2, X(c.t + c.d) - 1); R(o.chord.on && t >= c.t && t < c.t + c.d ? '#fff' : night ? '#6f82c9' : '#d9ecff', x, 78 - Math.round((c.m - 45) * .6), e - x, 2); }
+  const PL = o.harm ? song.harm : o.poly && song.comp; if (PL) for (const c of PL) { if (c.t > t1) break; if (c.t + c.d < t0) continue; const x = X(c.t), e = Math.max(x + 2, X(c.t + c.d) - 1); R(o.chord.on && t >= c.t && t < c.t + c.d ? '#fff' : night ? '#6f82c9' : '#d9ecff', x, 78 - Math.round((c.m - 45) * .6), e - x, 2); }
   else for (let i = first(song.chords, t0); i < song.chords.length && song.chords[i].t < t1; i++) { const c = song.chords[i], x = X(c.t), e = X(c.t + c.d) - 1, hot = o.chord.on && t >= c.t && t < c.t + c.d; for (const k of c.m) R(hot ? '#fff' : night ? '#6f82c9' : '#d9ecff', x, 72 - Math.round((k - 55) * .9), e - x, 1); }
   // ground follows the bass
   const G = night ? ['#2c6b4c', '#4a2a3f', '#5d3750'] : ['#3fa34a', '#b8622c', '#d47a3c']; let gy = 88;
