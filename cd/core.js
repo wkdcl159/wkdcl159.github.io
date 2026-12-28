@@ -256,8 +256,96 @@ function makeCore() {
     put(kk, 'k'); put(sn, 's'); put(hh.filter(x => !hit(sn, x.f)), 'h');
     drums.sort((a, b) => a.t - b.t);
     progress(1, '완성');
-    return { dur, bpm: Math.round(60 / beatLen), key: NAMES[key] + (minor ? ' 단조' : ' 장조'), beat: beatLen, melody, bass, chords, drums };
+    return { tune, dur, bpm: Math.round(60 / beatLen), key: NAMES[key] + (minor ? ' 단조' : ' 장조'), beat: beatLen, melody, bass, chords, drums };
   }
+
+  // ---------- Exact engine: explain every moment of the source as a sum of chip waves ----------
+  // Each frame's spectrum is solved as a non-negative mix of real chip notes (soft triangle + bright pulse
+  // for each semitone), so replaying that mix gives back nearly the same spectrum. Noise fills in the rest.
+  const LO = 28, NOTES = 74, WAVES = 2, NB = [[250, 1200], [1200, 3000], [3000, 6000], [6000, 10500]];
+  const harmonics = (w, n) => w === 'tri' ? (n % 2 ? .81 / (n * n) : 0) : w === 'saw' ? .57 / n : 1.27 / n * Math.abs(Math.sin(Math.PI * n * w)) * 1.0;
+  function exact(mid, sr, song, progress = () => {}) {
+    const HOP = 512, F = Math.max(1, Math.floor(mid.length / HOP)), A = NOTES * WAVES, K = 97 * 3, B0 = LO - 1;
+    const specs = [4096, 2048].map(n => ({ n, fft: FFT(n), win: hann(n), re: new Float32Array(n), im: new Float32Array(n), mag: new Float32Array(n / 2 + 1) }));
+    const S1 = { n: 1024, fft: FFT(1024), win: hann(1024), re: new Float32Array(1024), im: new Float32Array(1024), mag: new Float32Array(513) };
+    const spec = (s, x, c) => { const { n, re, im, win, mag } = s, o = c - n / 2; for (let i = 0; i < n; i++) { const v = x[o + i]; re[i] = v === undefined ? 0 : v * win[i]; im[i] = 0; } s.fft(re, im); for (let k = 0; k <= n / 2; k++) mag[k] = Math.hypot(re[k], im[k]) * 4 / n; };
+    const ST = song.tune || 0, map = [];
+    for (let b = 0; b < K; b++) { const m = B0 + b / 3 + ST, s = specs[m < 78 ? 0 : 1], c = 440 * 2 ** ((m - 69) / 12) * s.n / sr, h = c * (2 ** (1 / 72) - 1); map.push([m < 78 ? 0 : 1, c, Math.floor(c - h), Math.ceil(c + h)]); }
+    const fold = out => { for (let b = 0; b < K; b++) { const [q, c, a, z] = map[b], M = specs[q].mag; if (z >= M.length) { out[b] = 0; continue; } if (z - a <= 2) { const i = Math.floor(c), f = c - i; out[b] = M[i] * (1 - f) + M[i + 1] * f; } else { let v = 0; for (let i = a; i <= z; i++) if (M[i] > v) v = M[i]; out[b] = v; } } };
+
+    // what each chip note looks like through the same lens
+    const D = new Float32Array(A * K), x = new Float32Array(4096), row = new Float32Array(K);
+    for (let a = 0; a < A; a++) {
+      const f = 440 * 2 ** ((LO + (a >> 1) + ST - 69) / 12), w = a & 1 ? .25 : 'tri'; x.fill(0);
+      for (let n = 1; n * f < 10500; n++) { const h = harmonics(w, n); if (h > .002) for (let i = 0; i < 4096; i++) x[i] += h * Math.sin(2 * Math.PI * n * f * i / sr + n * n); }
+      for (const s of specs) spec(s, x, 2048); fold(row); D.set(row, a * K);
+      if (a % 30 === 0) progress(.03 * a / A, '원곡을 정밀하게 듣는 중');
+    }
+    // observe the song
+    const V = new Float32Array(F * K), noise = new Float32Array(F * 4), env = new Float32Array(F * 4), pk = [], EB = [[1, 10], [10, 38], [38, 140], [140, 500]];
+    for (let f = 0; f < F; f++) {
+      const c = f * HOP; for (const s of specs) spec(s, mid, c); fold(row); spec(S1, mid, c);
+      for (let b = 0; b < 4; b++) {
+        const a = Math.round(NB[b][0] * 1024 / sr), z = Math.min(511, Math.round(NB[b][1] * 1024 / sr)), q = quantile(S1.mag.subarray(a, z), .3) / .597;
+        noise[f * 4 + b] = q * Math.sqrt(1024 / 6) * Math.sqrt((NB[b][1] - NB[b][0]) / (sr / 2)) * (b ? 1 : .6);
+        let e = 0; for (let k = EB[b][0]; k < EB[b][1]; k++) e += S1.mag[k] ** 2; env[f * 4 + b] = Math.sqrt(e);
+      }
+      for (let b = 0; b < K; b++) {
+        const hz = 440 * 2 ** ((B0 + b / 3 - 69) / 12); let q = -1; for (let i = 0; i < 4; i++) if (hz >= NB[i][0] && hz < NB[i][1]) q = i;
+        const s = q < 0 ? 0 : noise[f * 4 + q] / Math.sqrt((NB[q][1] - NB[q][0]) / (sr / 2)) * Math.sqrt(6 / specs[map[b][0]].n);
+        V[f * K + b] = Math.max(0, row[b] - 1.2 * s);
+      }
+      const M = specs[0].mag, P = []; let mx = 0; for (let k = 6; k < 700; k++) if (M[k] > mx) mx = M[k];
+      for (let k = 6; k < 700; k++) if (M[k] > mx * .01 && M[k] > M[k - 1] && M[k] >= M[k + 1]) { const l = Math.log(M[k - 1] + 1e-9), m = Math.log(M[k] + 1e-9), r = Math.log(M[k + 1] + 1e-9); P.push(69 + 12 * Math.log2((k + .5 * (l - r) / (l - 2 * m + r || -1)) * sr / 4096 / 440), M[k]); }
+      pk.push(P);
+      if (f % 100 === 0) progress(.03 + .37 * f / F, '원곡을 정밀하게 듣는 중');
+    }
+    // even out loud and quiet registers so high notes matter as much as bass
+    const avg = new Float32Array(K); for (let f = 0; f < F; f++) for (let b = 0; b < K; b++) avg[b] += V[f * K + b] / F;
+    let am = 0; for (const v of avg) if (v > am) am = v; const wt = avg.map(v => 1 / Math.sqrt(v + am * .03));
+    const G = new Float32Array(A * A), DW = new Float32Array(A * K);
+    for (let a = 0; a < A; a++) for (let b = 0; b < K; b++) DW[a * K + b] = D[a * K + b] * wt[b];
+    for (let a = 0; a < A; a++) for (let c = a; c < A; c++) { let s = 0; for (let b = 0; b < K; b++) s += DW[a * K + b] * DW[c * K + b]; G[a * A + c] = G[c * A + a] = s; }
+    const amp = new Float32Array(F * A), bend = new Int8Array(F * NOTES), h = new Float32Array(A), t = new Float32Array(A), d = new Float32Array(A), v = new Float32Array(K);
+    let peak = 1e-6;
+    for (let f = 0; f < F; f++) {
+      let en = 0; for (let b = 0; b < K; b++) { v[b] = V[f * K + b] * wt[b]; en += v[b]; }
+      if (en < 1e-5) { h.fill(0); continue; }
+      let idx = []; for (let a = 0; a < A; a++) { let s = 0; const o = a * K; for (let b = 0; b < K; b++) s += DW[o + b] * v[b]; t[a] = s; idx.push(a); h[a] = .5 * h[a] + .5 * s / G[a * A + a] * .15 + 1e-7; }
+      const iter = n => { for (let r = 0; r < n; r++) { for (const a of idx) { let s = 1e-9; const o = a * A; for (let i = 0; i < idx.length; i++) s += G[o + idx[i]] * h[idx[i]]; d[a] = s; } for (const a of idx) h[a] *= t[a] / d[a]; } };
+      iter(5); let mx = 0; for (let a = 0; a < A; a++) if (h[a] > mx) mx = h[a];
+      idx = idx.filter(a => h[a] > mx * .012 || (h[a] = 0)); iter(14); idx = idx.filter(a => h[a] > mx * .008 || (h[a] = 0)); iter(14);
+      // follow the true pitch (slides, vibrato) of every sounding note
+      const P = pk[f], at = {};
+      for (let n = 0; n < NOTES; n++) {
+        const s = h[2 * n] + h[2 * n + 1]; if (!s) continue; let best = 0, off = 0; const m = LO + n + ST;
+        for (let i = 0; i < P.length; i += 2) if (Math.abs(P[i] - m) < .75 && P[i + 1] > best) { best = P[i + 1]; off = P[i] - m; }
+        let u = n; const key = best ? Math.round((m + off) * 20) : -n;
+        if (best && at[key] !== undefined && at[key] !== n) { const p = at[key]; if (h[2 * p] + h[2 * p + 1] >= s) { u = p; } else { amp[f * A + 2 * n] += amp[f * A + 2 * p]; amp[f * A + 2 * n + 1] += amp[f * A + 2 * p + 1]; amp[f * A + 2 * p] = amp[f * A + 2 * p + 1] = 0; } }
+        amp[f * A + 2 * u] += h[2 * n]; amp[f * A + 2 * u + 1] += h[2 * n + 1];
+        if (u === n) { at[key] = n; bend[f * NOTES + n] = Math.round(Math.max(-.7, Math.min(.7, off * (m < 42 ? .3 : 1))) * 127); }
+      }
+      if (f % 100 === 0) progress(.4 + .57 * f / F, '게임기 소리로 맞추는 중');
+    }
+    // long windows blur attacks; put the punch back with a short-window envelope
+    for (let b = 0; b < 4; b++) {
+      const g = new Float32Array(F);
+      for (let f = 0; f < F; f++) { let s = 0, c = 0; for (let j = -3; j <= 3; j++) { const e = env[(f + j) * 4 + b]; if (f + j < 0 || f + j >= F) continue; const w = Math.cos(j * Math.PI / 8) ** 4; s += w * e * e; c += w; } g[f] = Math.max(.25, Math.min(1.8, env[f * 4 + b] / (Math.sqrt(s / c) + 1e-6))); }
+      for (let n = 0; n < NOTES; n++) { const hz = 440 * 2 ** ((LO + n - 69) / 12), q = hz < 200 ? 0 : hz < 800 ? 1 : 2; for (let k = 0; k < 2; k++) if ((q === b)) for (let f = 0; f < F; f++) amp[f * A + 2 * n + k] *= g[f]; }
+    }
+    for (let i = 0; i < amp.length; i++) if (amp[i] > peak) peak = amp[i];
+    // 2 dB volume steps, like the volume tables in sound chips
+    const lv = new Uint8Array(amp.length), floor = peak * 1e-3; for (let i = 0; i < amp.length; i++) lv[i] = amp[i] <= floor ? 0 : Math.max(0, 31 + Math.round(10 * Math.log10(amp[i] / peak)));
+    // which part each note belongs to
+    const part = new Uint8Array(F * NOTES).fill(1); let mi = 0;
+    for (let f = 0; f < F; f++) { const s = f * HOP / sr; while (mi < song.melody.length && song.melody[mi].t + song.melody[mi].d < s) mi++; const y = song.melody[mi]; for (let n = 0; n < NOTES; n++) if (LO + n < 48) part[f * NOTES + n] = 2; if (y && y.t <= s) for (let j = -1; j <= 1; j++) part[f * NOTES + y.m - LO + j] = 0; }
+    // set the loudness from a quick trial run
+    const X = { F, dt: HOP / sr, peak, lv, bend, part, noise, tune: ST, gain: 1 }, p = { on: true, v: .9, w: 'auto' }, y = Synth({ ...song, exact: X }, sr), z = new Float32Array(8192); let top = .05;
+    for (let i = 0; i < mid.length; i += 8192) { y.render(z, 8192, { mel: p, chord: p, bass: p, drum: { on: true, v: .8 }, oct: 0, mix: 0, exact: true, raw: true }); for (const q of z) if (Math.abs(q) > top) top = Math.abs(q); }
+    X.gain = Math.min(4, .92 / top); return X;
+  }
+  const tables = {}, SINE = Float32Array.from({ length: 1024 }, (_, i) => Math.sin(2 * Math.PI * i / 1024));
+  const LEVEL = Float32Array.from({ length: 32 }, (_, i) => i ? 10 ** ((i - 31) / 10) : 0);
 
   // ---------- Synth: four chip channels, rendered block by block ----------
   const BAYER = 15;
@@ -270,6 +358,34 @@ function makeCore() {
       st.drum = { i: 0, cur: { k: null, s: null, h: null }, reg: 1, c: 0, out: 1, kp: 0 }; st.crush = { n: 0, v: 0 }; st.hp = { x: 0, y: 0 };
       while (st.drum.i < song.drums.length && song.drums[st.drum.i].t < t) st.drum.i++;
     };
+    const X = song.exact, osc = [];
+    const table = (n, w) => tables[[n, w, X.tune, sr]] ??= (() => { const f = hz(LO + n + X.tune), T = new Float32Array(1025), top = Math.min(15000, sr * .45); for (let k = 1; k * f < top; k++) { const h = harmonics(w, k); if (h > .001) { const q = Math.round(1024 * (1 + (w === 'tri' ? (k % 4 === 3 ? Math.PI : 0) : w === 'saw' ? 0 : Math.PI / 2 - Math.PI * k * w + (Math.sin(Math.PI * k * w) < 0 ? Math.PI : 0)) / (2 * Math.PI) % 1)); for (let i = 0; i < 1024; i++) T[i] += h * SINE[k * i + q & 1023]; } } T[1024] = T[0]; return T; })();
+    // noise bands: one-bit noise through a band filter, scaled to unit loudness
+    const bands = X ? NB.map(([a, b]) => { const f = Math.sqrt(a * b), w = 2 * Math.PI * f / sr, q = f / (b - a), al = Math.sin(w) / 2 / q, n = 1 + al, c = { b: al / n, a1: -2 * Math.cos(w) / n, a2: (1 - al) / n, x1: 0, x2: 0, y1: 0, y2: 0, g: 0 }; let e = 0, r = 1; for (let i = 0; i < 20000; i++) { r = r >> 1 | ((r ^ r >> 1) & 1) << 14; const x = r & 1 ? 1 : -1, y = c.b * (x - c.x2) - c.a1 * c.y1 - c.a2 * c.y2; c.x2 = c.x1; c.x1 = x; c.y2 = c.y1; c.y1 = y; e += y * y; } c.k = 1 / Math.sqrt(e / 20000); return c; }) : [];
+    let reg = 1;
+    const exactRender = (out, n, o) => {
+      const A = NOTES * 2, P = [o.mel, o.chord, o.bass], gain = P.map(p => p.on ? p.v / .9 : 0), dr = o.drum.on ? o.drum.v / .8 : 0, ramp = 1 / (.005 * sr);
+      out.fill(0, 0, n);
+      for (let i = 0; i < n;) {
+        const f = Math.floor((pos + i) / sr / X.dt + .5), end = Math.min(n, Math.max(i + 1, Math.ceil((f + .5) * X.dt * sr) - pos)), inside = f < X.F;
+        let cut = 1; if (o.max && inside) { const H = new Uint8Array(32); for (let a = 0; a < A; a++) H[X.lv[f * A + a]]++; let c = 0, l = 31; while (l > 1 && c + H[l] <= o.max) c += H[l--]; cut = Math.min(31, l + (l > 1 ? 1 : 0)); }
+        for (let a = 0; a < A; a++) {
+          const nt = a >> 1, v = inside ? X.lv[f * A + a] : 0, l = v >= cut ? v : 0; let u = osc[a]; if (!l && !u) continue;
+          u ??= osc[a] = { p: (a * .37) % 1, g: 0, t: null, w: null };
+          const pt = inside ? X.part[f * NOTES + nt] : 1; let w = P[pt].w; if (w === 'auto') w = a & 1 ? .25 : 'tri';
+          if (l || !u.t) { if (u.w !== w) { u.w = w; u.t = table(nt, w); } u.d = hz(LO + nt + X.tune + 12 * (pt ? 0 : o.oct) + X.bend[Math.min(f, X.F - 1) * NOTES + nt] / 127) / sr; }
+          const to = LEVEL[l] * X.peak * gain[pt], T = u.t, d = u.d; let g = u.g, p = u.p; const st = (to - g) * ramp, k = Math.min(end, i + Math.ceil(1 / ramp));
+          for (let j = i; j < end; j++) { if (j < k) g += st; else g = to; p += d; if (p >= 1) p -= 1; const z = p * 1024, q = z | 0; out[j] += g * (T[q] + (T[q + 1] - T[q]) * (z - q)); }
+          u.g = g; u.p = p; if (!to && end - i >= 1 / ramp) osc[a] = undefined;
+        }
+        for (let j = i; j < end; j++) {
+          reg = reg >> 1 | ((reg ^ reg >> 1) & 1) << 14; const x = reg & 1 ? 1 : -1;
+          for (let b = 0; b < 4; b++) { const c = bands[b], y = c.b * (x - c.x2) - c.a1 * c.y1 - c.a2 * c.y2; c.x2 = c.x1; c.x1 = x; c.y2 = c.y1; c.y1 = y; const to = inside ? X.noise[f * 4 + b] * dr : 0; c.g += (to - c.g) * ramp * 2; out[j] += y * c.k * c.g; }
+        }
+        i = end;
+      }
+      for (let i = 0; i < n; i++, pos++) { let y = out[i] * X.gain; if (o.mix && orig) { const c = st.crush; c.n += 9000 / sr; if (c.n >= 1) { c.n -= 1; c.v = Math.round((orig[Math.floor(pos / sr * origSr)] || 0) * 14) / 14; } y = y * (1 - .5 * o.mix) + c.v * o.mix * .7; } y *= o.raw ? .3 : 1; out[i] = o.raw ? y / .3 : y > .8 ? .8 + .2 * Math.tanh((y - .8) * 5) : y < -.8 ? -.8 + .2 * Math.tanh((y + .8) * 5) : y; }
+    };
     const blep = (t, d) => t < d ? (t /= d, t + t - t * t - 1) : t > 1 - d ? (t = (t - 1) / d, t * t + t + t + 1) : 0;
     const pulse = (s, f, duty) => { const d = f / sr; s.ph += d; if (s.ph >= 1) s.ph -= 1; let q = s.ph - duty; if (q < 0) q += 1; return (s.ph < duty ? 1 : -1) - (2 * duty - 1) + blep(s.ph, d) - blep(q, d); };
     const at = (list, s, t) => { while (s.i > 0 && list[s.i] && list[s.i].t > t) s.i--; while (s.i + 1 < list.length && list[s.i + 1].t <= t) s.i++; const n = list[s.i]; return n && t >= n.t && t < n.t + n.d ? n : null; };
@@ -277,7 +393,8 @@ function makeCore() {
       : w === 'saw' ? (s.ph = (s.ph + f / sr) % 1, Math.round((2 * s.ph - 1) * 7) / 7 * .9) : pulse(s, f, w);
     seek(0);
     const render = (out, n, o) => {
-      const mel = { v: o.mel.on ? o.mel.v : 0, w: o.mel.w }, ch = { v: o.chord.on ? o.chord.v : 0, w: o.chord.w }, ba = { v: o.bass.on ? o.bass.v : 0, w: o.bass.w }, dr = o.drum.on ? o.drum.v : 0;
+      if (X && o.exact) return exactRender(out, n, o);
+      const W = (w, d) => w === 'auto' ? d : w, mel = { v: o.mel.on ? o.mel.v : 0, w: W(o.mel.w, .25) }, ch = { v: o.chord.on ? o.chord.v : 0, w: W(o.chord.w, .125) }, ba = { v: o.bass.on ? o.bass.v : 0, w: W(o.bass.w, 'tri') }, dr = o.drum.on ? o.drum.v : 0;
       const dly = song.beat * .75, step = o.arp === 'fast' ? 1 / 20 : o.arp === '8' ? song.beat / 2 : song.beat / 4, edge = 1 / (.003 * sr);
       const lead = (s, t, gain) => {
         const x = at(song.melody, s, t); let g = 0;
@@ -333,5 +450,5 @@ function makeCore() {
     tr(0, 80, song.melody.map(x => [x.t, x.d, x.m + 12 * o.oct, x.v])); tr(1, 80, song.chords.flatMap(x => x.m.map(m => [x.t, x.d, m, x.v * .6]))); tr(2, 38, song.bass.map(x => [x.t, x.d, x.m, x.v])); tr(9, null, song.drums.map(x => [x.t, .06, { k: 36, s: 38, h: 42 }[x.k], x.v]));
     return Uint8Array.from([77, 84, 104, 100, 0, 0, 0, 6, 0, 1, 0, T.length, PPQ >> 8, PPQ & 255, ...[].concat(...T)]);
   }
-  return { analyze, Synth, wav, midi };
+  return { analyze, exact, Synth, wav, midi };
 }

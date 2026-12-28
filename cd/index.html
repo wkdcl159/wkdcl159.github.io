@@ -49,7 +49,7 @@ h2{font-size:24px;line-height:1.2;margin:36px 0 12px}
 .ch button{box-shadow:none;border:0;background:none;text-align:left;padding:0;display:flex;gap:10px;align-items:center}.ch button:active{transform:none}
 .ch button i{width:20px;height:20px;border:3px solid var(--ink)}.ch button[aria-pressed=true]{background:none;color:inherit}.ch button[aria-pressed=true] i{background:var(--c)}.ch button[aria-pressed=false]{opacity:.6}
 .ch select{box-shadow:none;border-width:2px;width:100%;padding:6px}
-.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:20px}.opt label{display:grid;gap:4px;font-weight:600;align-content:start}.opt select{width:100%}
+.opt{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin-top:20px}.opt label{display:grid;gap:4px;font-weight:600;align-content:start}.opt select{width:100%}select:disabled{opacity:.5}
 @media(max-width:480px){.ch{grid-template-columns:92px minmax(0,1fr) 98px;gap:8px;padding:6px 8px}.ch select{font-size:16px;padding:4px}}
 footer{background:light-dark(#b8622c,#4a2a3f);color:#fff;margin-top:44px;border-top:12px solid light-dark(#3fa34a,#2c6b4c);padding:20px 16px 36px}footer p{max-width:968px;margin:0 auto 8px}
 </style>
@@ -58,16 +58,16 @@ footer{background:light-dark(#b8622c,#4a2a3f);color:#fff;margin-top:44px;border-
 <h2>채널 조절</h2>
 <div id="mix"></div>
 <div class="opt">
-<label for="arp">화음 연주 방식<select id="arp"><option value="16">또르르 (16분음표)<option value="8">천천히 (8분음표)<option value="fast">지지직 (빠른 떨림)</select></label>
+<label for="arp">화음 연주 방식 (4채널에서만)<select id="arp"><option value="16">또르르 (16분음표)<option value="8">천천히 (8분음표)<option value="fast">지지직 (빠른 떨림)</select></label>
 <label for="oct">멜로디 높이<select id="oct"><option value="-1">한 옥타브 낮게<option value="0">원곡 그대로<option value="1">한 옥타브 높게</select></label>
-<label for="echo">멜로디 메아리<select id="echo"><option value="1">켜기<option value="">끄기</select></label>
+<label for="echo">멜로디 메아리 (4채널에서만)<select id="echo"><option value="1">켜기<option value="">끄기</select></label>
 <label for="mx">원곡 섞기 (가사가 거칠게 들려요)<input id="mx" type="range" min="0" max="100" value="0" disabled></label>
 </div>
 <h2>저장하기</h2>
 <div class="row"><button id="mp3" class="hot">MP3 저장</button><button id="zip">WAV + MIDI 저장 (zip)</button></div>
 </main>
-<footer><p>파일은 이 기기 안에서만 분석하고 어디에도 올리지 않아요.</p><p>멜로디가 또렷하고 악기가 적은 곡일수록 원곡과 비슷하게 나와요. 랩이나 소리가 꽉 찬 곡은 ‘원곡 살리기’를 써 보세요.</p></footer>
-<script src="core.js"></script><script src="lame.min.js"></script>
+<footer><p>파일은 이 기기 안에서만 분석하고 어디에도 올리지 않아요.</p><p>‘원곡에 가깝게’는 원곡에서 나는 음을 순간마다 찾아 게임기 소리로 바꿔요. 가사까지 들리게 하려면 ‘원곡 목소리 섞기’를 써 보세요.</p></footer>
+<script src="core.js?v=2"></script><script src="lame.min.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), core = makeCore(), OSR = 22050;
@@ -89,7 +89,7 @@ const work = `const C=(${makeCore})();${typeof lamejs === 'function' ? lamejs : 
   onmessage = ({ data: q }) => {
     const pg = (p, s) => postMessage({ id: q.id, p, s });
     try {
-      if (q.op === 'analyze') return postMessage({ id: q.id, r: C.analyze(q.mid, q.side, q.sr, pg) });
+      if (q.op === 'analyze') return postMessage({ id: q.id, r: (() => { const r = C.analyze(q.mid, q.side, q.sr, (p, s) => pg(p * .3, s)); r.exact = C.exact(q.mid, q.sr, r, (p, s) => pg(.3 + .7 * p, s)); return r; })() });
       const w = C.wav(q.song, q.o, q.orig, q.sr, p => pg(p * (q.op === 'mp3' ? .5 : .95), '8비트로 연주하는 중'));
       if (q.op === 'zip') return postMessage({ id: q.id, r: zip([[q.name + '.wav', new Uint8Array(w)], [q.name + '.mid', C.midi(q.song, q.o)]]) });
       const x = new Int16Array(w, 44), enc = new lamejs.Mp3Encoder(1, 44100, 160), out = [], B = 1152;
@@ -131,21 +131,21 @@ const demo = () => {
 
 // ---------- settings ----------
 const CH = [['mel', '멜로디', '#ffd23e', .25], ['chord', '화음', '#ffffff', .125], ['bass', '베이스', '#f0803c', 'tri'], ['drum', '드럼', '#d92b3a']];
-const W = [['0.125', '얇게'], ['0.25', '또렷하게'], ['0.5', '둥글게'], ['tri', '부드럽게'], ['saw', '거칠게']];
-const base = () => ({ mel: { on: true, v: .9, w: .25 }, chord: { on: true, v: .8, w: .125 }, bass: { on: true, v: .9, w: 'tri' }, drum: { on: true, v: .8 }, arp: '16', oct: 0, echo: true, vib: true, mix: 0 });
-const PRE = [['가정용 게임기', {}], ['휴대용 게임기', { mel: { w: .5 }, chord: { w: .25, v: .7 }, arp: '8', echo: false }], ['오락실', { mel: { w: 'saw' }, chord: { w: .5, v: .7 }, bass: { w: .25, v: .7 }, arp: 'fast' }], ['원곡 살리기', { mel: { v: .55 }, chord: { v: .4 }, bass: { v: .7 }, drum: { v: .7 }, mix: .75 }]];
+const W = [['auto', '자동'], ['0.125', '얇게'], ['0.25', '또렷하게'], ['0.5', '둥글게'], ['tri', '부드럽게'], ['saw', '거칠게']];
+const base = () => ({ mel: { on: true, v: .9, w: 'auto' }, chord: { on: true, v: .9, w: 'auto' }, bass: { on: true, v: .9, w: 'auto' }, drum: { on: true, v: .8 }, arp: '16', oct: 0, echo: true, vib: true, mix: 0, exact: true, max: 0 });
+const PRE = [['원곡에 가깝게', {}], ['게임기 느낌 강하게', { max: 10, mel: { w: .25 }, chord: { w: .25, v: .8 } }], ['단순한 4채널', { exact: false, chord: { v: .8 } }], ['오락실', { exact: false, mel: { w: 'saw' }, chord: { w: .5, v: .7 }, bass: { w: .25, v: .7 }, arp: 'fast' }], ['원곡 목소리 섞기', { mix: .5 }]];
 let o = base(), preset = 0;
-try { const s = JSON.parse(localStorage.getItem('chip-v1')); if (s?.o?.mel && s.o.drum) { o = Object.assign(base(), s.o); preset = s.preset; } } catch {}
+try { const s = JSON.parse(localStorage.getItem('chip-v2')); if (s?.o?.mel && s.o.drum) { o = Object.assign(base(), s.o); preset = s.preset; } } catch {}
 $('pre').innerHTML = PRE.map((p, i) => `<button data-p="${i}">${p[0]}</button>`).join('');
 $('mix').innerHTML = CH.map(([k, n, c, w]) => `<div class="ch" style="--c:${c}"><button id="on-${k}"><i></i>${n}</button><input id="v-${k}" type="range" min="0" max="100" aria-label="${n} 음량">${w ? `<select id="w-${k}" aria-label="${n} 음색">${W.map(x => `<option value="${x[0]}">${x[1]}`).join('')}</select>` : '<span>잡음 채널</span>'}</div>`).join('');
 let orig = null;
 const show = () => {
   for (const [k, , , w] of CH) { $('on-' + k).setAttribute('aria-pressed', o[k].on); $('v-' + k).value = o[k].v * 100; if (w) $('w-' + k).value = o[k].w; }
-  $('arp').value = o.arp; $('oct').value = o.oct; $('echo').value = o.echo ? '1' : ''; $('mx').value = o.mix * 100; $('mx').disabled = !orig;
+  $('arp').value = o.arp; $('oct').value = o.oct; $('echo').value = o.echo ? '1' : ''; $('mx').value = o.mix * 100; $('mx').disabled = !orig; $('arp').disabled = $('echo').disabled = !!(o.exact && song.exact);
   document.querySelectorAll('#pre button').forEach((b, i) => b.setAttribute('aria-pressed', i === preset));
 };
-const changed = (keep) => { if (!keep) preset = -1; show(); try { localStorage.setItem('chip-v1', JSON.stringify({ o, preset })); } catch {} };
-$('pre').onclick = e => { const i = e.target.dataset.p; if (i == null) return; const n = base(); n.oct = o.oct; for (const [k, v] of Object.entries(PRE[i][1])) typeof v === 'object' ? Object.assign(n[k], v) : n[k] = v; o = n; preset = +i; changed(true); say(+i === 3 && !orig ? '원곡 살리기는 음악 파일을 넣은 뒤에 원곡 소리가 섞여요.' : ''); };
+const changed = (keep) => { if (!keep) preset = -1; show(); try { localStorage.setItem('chip-v2', JSON.stringify({ o, preset })); } catch {} };
+$('pre').onclick = e => { const i = e.target.dataset.p; if (i == null) return; const n = base(); n.oct = o.oct; for (const [k, v] of Object.entries(PRE[i][1])) typeof v === 'object' ? Object.assign(n[k], v) : n[k] = v; o = n; preset = +i; changed(true); say(+i === 4 && !orig ? '원곡 목소리는 음악 파일을 넣은 뒤에 섞을 수 있어요.' : ''); };
 for (const [k, , , w] of CH) { $('on-' + k).onclick = () => { o[k].on = !o[k].on; changed(); }; $('v-' + k).oninput = e => { o[k].v = e.target.value / 100; changed(); }; if (w) $('w-' + k).onchange = e => { o[k].w = +e.target.value || e.target.value; changed(); }; }
 $('arp').onchange = e => { o.arp = e.target.value; changed(); }; $('oct').onchange = e => { o.oct = +e.target.value; changed(true); }; $('echo').onchange = e => { o.echo = !!e.target.value; changed(); }; $('mx').oninput = e => { o.mix = e.target.value / 100; changed(); };
 
@@ -203,8 +203,7 @@ const take = async file => {
     const keep = mid.slice(), s = await run({ op: 'analyze', mid, side, sr: OSR }, side ? [mid.buffer, side.buffer] : [mid.buffer]);
     if (my !== turn) return;
     song = s; orig = keep; title = file.name.replace(/\.[^.]+$/, '');
-    const ms = s.melody.map(x => x.m).sort((a, b) => a - b); o.oct = ms.length && ms[ms.length >> 1] < 63 ? 1 : 0;
-    load(); if (!ms.length) say('멜로디를 찾지 못했어요. ‘원곡 살리기’로 들어 보세요.');
+    o.oct = 0; load();
   } catch (e) { if (e?.stale || my !== turn) return; say(e?.t || '분석하다가 멈췄어요. 더 짧은 파일로 다시 해 주세요.'); }
   busy(null);
 };
