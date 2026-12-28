@@ -60,14 +60,14 @@ footer{background:light-dark(#b8622c,#4a2a3f);color:#fff;margin-top:44px;border-
 <div class="opt">
 <label for="arp">화음 연주 방식 (4채널에서만)<select id="arp"><option value="16">또르르 (16분음표)<option value="8">천천히 (8분음표)<option value="fast">지지직 (빠른 떨림)</select></label>
 <label for="oct">멜로디 높이<select id="oct"><option value="-1">한 옥타브 낮게<option value="0">원곡 그대로<option value="1">한 옥타브 높게</select></label>
-<label for="echo">멜로디 메아리 (4채널에서만)<select id="echo"><option value="1">켜기<option value="">끄기</select></label>
+<label for="echo">멜로디 메아리<select id="echo"><option value="1">켜기<option value="">끄기</select></label>
 <label for="mx">원곡 섞기 (가사가 거칠게 들려요)<input id="mx" type="range" min="0" max="100" value="0" disabled></label>
 </div>
 <h2>저장하기</h2>
 <div class="row"><button id="mp3" class="hot">MP3 저장</button><button id="zip">WAV + MIDI 저장 (zip)</button></div>
 </main>
-<footer><p>파일은 이 기기 안에서만 분석하고 어디에도 올리지 않아요.</p><p>‘원곡에 가깝게’는 원곡에서 나는 음을 순간마다 찾아 게임기 소리로 바꿔요. 가사까지 들리게 하려면 ‘원곡 목소리 섞기’를 써 보세요.</p></footer>
-<script src="core.js?v=2"></script><script src="lame.min.js"></script>
+<footer><p>파일은 이 기기 안에서만 분석하고 어디에도 올리지 않아요.</p><p>음은 Spotify가 공개한 채보 AI ‘Basic Pitch’가 찾아요. 악기가 적고 멜로디가 또렷한 곡일수록 정확해요. 가사까지 들리게 하려면 ‘원곡 목소리 섞기’를 써 보세요.</p></footer>
+<script src="core.js?v=3"></script><script src="lame.min.js"></script>
 <script>
 {
 const $ = i => document.getElementById(i), core = makeCore(), OSR = 22050;
@@ -89,7 +89,7 @@ const work = `const C=(${makeCore})();${typeof lamejs === 'function' ? lamejs : 
   onmessage = ({ data: q }) => {
     const pg = (p, s) => postMessage({ id: q.id, p, s });
     try {
-      if (q.op === 'analyze') return postMessage({ id: q.id, r: (() => { const r = C.analyze(q.mid, q.side, q.sr, (p, s) => pg(p * .3, s)); r.exact = C.exact(q.mid, q.sr, r, (p, s) => pg(.3 + .7 * p, s)); return r; })() });
+      if (q.op === 'analyze') return postMessage({ id: q.id, r: C.analyze(q.mid, q.side, q.sr, (p, s) => pg(q.ai ? .75 + .25 * p : p, s), q.ai) });
       const w = C.wav(q.song, q.o, q.orig, q.sr, p => pg(p * (q.op === 'mp3' ? .5 : .95), '8비트로 연주하는 중'));
       if (q.op === 'zip') return postMessage({ id: q.id, r: zip([[q.name + '.wav', new Uint8Array(w)], [q.name + '.mid', C.midi(q.song, q.o)]]) });
       const x = new Int16Array(w, 44), enc = new lamejs.Mp3Encoder(1, 44100, 160), out = [], B = 1152;
@@ -99,7 +99,12 @@ const work = `const C=(${makeCore})();${typeof lamejs === 'function' ? lamejs : 
   };
 }})();`;
 let wk, jobs = {}, seq = 0;
-const stopWork = () => { wk?.terminate(); wk = null; for (const j of Object.values(jobs)) j.no({ stale: true }); jobs = {}; };
+let aiw; const listen = x => new Promise((ok, no) => {
+  aiw = new Worker('ai-worker.js'); aiw.onerror = () => no(Error('ai'));
+  aiw.onmessage = ({ data: d }) => { if (d.p) return busy('AI가 음을 하나씩 받아 적는 중', .05 + .7 * d.p); aiw.terminate(); d.e ? no(Error(d.e)) : ok(d.out); };
+  aiw.postMessage({ x });
+});
+const stopWork = () => { aiw?.terminate(); wk?.terminate(); wk = null; for (const j of Object.values(jobs)) j.no({ stale: true }); jobs = {}; };
 const run = (q, tr = []) => new Promise((ok, no) => {
   if (!wk) {
     wk = new Worker(URL.createObjectURL(new Blob([work], { type: 'text/javascript' })));
@@ -131,20 +136,20 @@ const demo = () => {
 
 // ---------- settings ----------
 const CH = [['mel', '멜로디', '#ffd23e', .25], ['chord', '화음', '#ffffff', .125], ['bass', '베이스', '#f0803c', 'tri'], ['drum', '드럼', '#d92b3a']];
-const W = [['auto', '자동'], ['0.125', '얇게'], ['0.25', '또렷하게'], ['0.5', '둥글게'], ['tri', '부드럽게'], ['saw', '거칠게']];
-const base = () => ({ mel: { on: true, v: .9, w: 'auto' }, chord: { on: true, v: .9, w: 'auto' }, bass: { on: true, v: .9, w: 'auto' }, drum: { on: true, v: .8 }, arp: '16', oct: 0, echo: true, vib: true, mix: 0, exact: true, max: 0 });
-const PRE = [['원곡에 가깝게', {}], ['게임기 느낌 강하게', { max: 10, mel: { w: .25 }, chord: { w: .25, v: .8 } }], ['단순한 4채널', { exact: false, chord: { v: .8 } }], ['오락실', { exact: false, mel: { w: 'saw' }, chord: { w: .5, v: .7 }, bass: { w: .25, v: .7 }, arp: 'fast' }], ['원곡 목소리 섞기', { mix: .5 }]];
+const W = [['0.125', '얇게'], ['0.25', '또렷하게'], ['0.5', '둥글게'], ['tri', '부드럽게'], ['saw', '거칠게']];
+const base = () => ({ mel: { on: true, v: .9, w: .25 }, chord: { on: true, v: .9, w: .5 }, bass: { on: true, v: .9, w: 'tri' }, drum: { on: true, v: .8 }, arp: '16', oct: 0, echo: false, vib: true, mix: 0, poly: true });
+const PRE = [['AI 정밀 연주', {}], ['휴대용 게임기', { mel: { w: .5 }, chord: { w: .125 }, bass: { v: .8 } }], ['단순한 4채널', { poly: false, chord: { w: .125, v: .8 }, echo: true }], ['오락실', { poly: false, mel: { w: 'saw' }, chord: { w: .5, v: .7 }, bass: { w: .25, v: .7 }, arp: 'fast', echo: true }], ['원곡 목소리 섞기', { mel: { v: .55 }, chord: { v: .6 }, mix: .7 }]];
 let o = base(), preset = 0;
-try { const s = JSON.parse(localStorage.getItem('chip-v2')); if (s?.o?.mel && s.o.drum) { o = Object.assign(base(), s.o); preset = s.preset; } } catch {}
+try { const s = JSON.parse(localStorage.getItem('chip-v3')); if (s?.o?.mel && s.o.drum) { o = Object.assign(base(), s.o); preset = s.preset; } } catch {}
 $('pre').innerHTML = PRE.map((p, i) => `<button data-p="${i}">${p[0]}</button>`).join('');
 $('mix').innerHTML = CH.map(([k, n, c, w]) => `<div class="ch" style="--c:${c}"><button id="on-${k}"><i></i>${n}</button><input id="v-${k}" type="range" min="0" max="100" aria-label="${n} 음량">${w ? `<select id="w-${k}" aria-label="${n} 음색">${W.map(x => `<option value="${x[0]}">${x[1]}`).join('')}</select>` : '<span>잡음 채널</span>'}</div>`).join('');
 let orig = null;
 const show = () => {
   for (const [k, , , w] of CH) { $('on-' + k).setAttribute('aria-pressed', o[k].on); $('v-' + k).value = o[k].v * 100; if (w) $('w-' + k).value = o[k].w; }
-  $('arp').value = o.arp; $('oct').value = o.oct; $('echo').value = o.echo ? '1' : ''; $('mx').value = o.mix * 100; $('mx').disabled = !orig; $('arp').disabled = $('echo').disabled = !!(o.exact && song.exact);
+  $('arp').value = o.arp; $('oct').value = o.oct; $('echo').value = o.echo ? '1' : ''; $('mx').value = o.mix * 100; $('mx').disabled = !orig; $('arp').disabled = !!(o.poly && song.comp);
   document.querySelectorAll('#pre button').forEach((b, i) => b.setAttribute('aria-pressed', i === preset));
 };
-const changed = (keep) => { if (!keep) preset = -1; show(); try { localStorage.setItem('chip-v2', JSON.stringify({ o, preset })); } catch {} };
+const changed = (keep) => { if (!keep) preset = -1; show(); try { localStorage.setItem('chip-v3', JSON.stringify({ o, preset })); } catch {} };
 $('pre').onclick = e => { const i = e.target.dataset.p; if (i == null) return; const n = base(); n.oct = o.oct; for (const [k, v] of Object.entries(PRE[i][1])) typeof v === 'object' ? Object.assign(n[k], v) : n[k] = v; o = n; preset = +i; changed(true); say(+i === 4 && !orig ? '원곡 목소리는 음악 파일을 넣은 뒤에 섞을 수 있어요.' : ''); };
 for (const [k, , , w] of CH) { $('on-' + k).onclick = () => { o[k].on = !o[k].on; changed(); }; $('v-' + k).oninput = e => { o[k].v = e.target.value / 100; changed(); }; if (w) $('w-' + k).onchange = e => { o[k].w = +e.target.value || e.target.value; changed(); }; }
 $('arp').onchange = e => { o.arp = e.target.value; changed(); }; $('oct').onchange = e => { o.oct = +e.target.value; changed(true); }; $('echo').onchange = e => { o.echo = !!e.target.value; changed(); }; $('mx').oninput = e => { o.mix = e.target.value / 100; changed(); };
@@ -155,7 +160,8 @@ const now = () => playing ? Math.max(at0, Math.min(song.dur, at0 + ctx.currentTi
 const BL = 4096;
 const pump = () => {
   if (!playing) return;
-  const ahead = document.hidden ? 2.6 : .3;
+  const ahead = document.hidden ? 2.6 : .6;
+  if (nextT < ctx.currentTime) { const lag = Math.ceil((ctx.currentTime + .08 - nextT) * ctx.sampleRate) / ctx.sampleRate; ctx0 += lag; nextT += lag; } // fell behind: wait, never overlap
   while (nextT < ctx.currentTime + ahead && done / ctx.sampleRate + at0 < song.dur + .3) {
     const b = ctx.createBuffer(1, BL, ctx.sampleRate), x = b.getChannelData(0); syn.render(x, BL, o);
     if (useOrig && orig) for (let i = 0; i < BL; i++) { const p = (at0 + (done + i) / ctx.sampleRate) * OSR, j = p | 0, f = p - j; x[i] = ((orig[j] || 0) * (1 - f) + (orig[j + 1] || 0) * f) * .85; }
@@ -185,7 +191,7 @@ document.addEventListener('visibilitychange', pump);
 // ---------- loading a file ----------
 const load = () => {
   $('name').textContent = title; $('ao').disabled = !orig; $('mp3').disabled = $('zip').disabled = false; at0 = 0; ab(false); show();
-  $('info').textContent = !orig ? '음악 파일을 넣으면 멜로디, 화음, 베이스, 드럼을 찾아서 8비트로 다시 연주해요. 지금은 예시 곡이에요.' : `${song.bpm} BPM, ${song.key}. 멜로디 음 ${song.melody.length}개, 화음 ${song.chords.length}개, 베이스 음 ${song.bass.length}개, 드럼 ${song.drums.length}번을 찾았어요.`;
+  $('info').textContent = !orig ? '음악 파일을 넣으면 멜로디, 화음, 베이스, 드럼을 찾아서 8비트로 다시 연주해요. 지금은 예시 곡이에요.' : `${song.bpm} BPM, ${song.key}. 멜로디 음 ${song.melody.length}개, 화음 ${(song.comp || song.chords).length}개, 베이스 음 ${song.bass.length}개, 드럼 ${song.drums.length}번을 찾았어요.`;
 };
 let turn = 0;
 const take = async file => {
@@ -200,10 +206,11 @@ const take = async file => {
     for (let i = 0; i < n; i++) { mid[i] = (l[i] + r[i]) / 2; if (side) side[i] = (l[i] - r[i]) / 2; mx = Math.max(mx, Math.abs(mid[i])); }
     if (mx < .001) throw { t: '소리가 거의 없는 파일이에요. 다른 파일을 넣어 주세요.' };
     for (let i = 0; i < n; i++) { mid[i] /= mx; if (side) side[i] /= mx; }
-    const keep = mid.slice(), s = await run({ op: 'analyze', mid, side, sr: OSR }, side ? [mid.buffer, side.buffer] : [mid.buffer]);
+    busy('AI를 불러오는 중', .05); let ai = null; try { ai = await listen(mid); } catch (e) { console.warn(e); } if (my !== turn) return;
+    const keep = mid.slice(), s = await run({ op: 'analyze', mid, side, sr: OSR, ai }, side ? [mid.buffer, side.buffer] : [mid.buffer]);
     if (my !== turn) return;
     song = s; orig = keep; title = file.name.replace(/\.[^.]+$/, '');
-    o.oct = 0; load();
+    o.oct = 0; load(); if (!ai) say('이 기기에서는 AI를 쓸 수 없어서 간단한 방식으로 바꿨어요.');
   } catch (e) { if (e?.stale || my !== turn) return; say(e?.t || '분석하다가 멈췄어요. 더 짧은 파일로 다시 해 주세요.'); }
   busy(null);
 };
@@ -249,7 +256,8 @@ const draw = () => {
   }
   if (!song.lo) { const q = song.melody.map(x => x.m).sort((a, b) => a - b); song.lo = q[Math.floor(q.length * .02)] ?? 60; song.hi = Math.max(song.lo + 12, q[Math.floor(q.length * .98)] ?? 72); const u = song.bass.map(x => x.m); song.bl = u.length ? Math.min(...u) : 30; song.bh = u.length ? Math.max(song.bl + 5, ...u) : 40; }
   // chords
-  for (let i = first(song.chords, t0); i < song.chords.length && song.chords[i].t < t1; i++) { const c = song.chords[i], x = X(c.t), e = X(c.t + c.d) - 1, hot = o.chord.on && t >= c.t && t < c.t + c.d; for (const k of c.m) R(hot ? '#fff' : night ? '#6f82c9' : '#d9ecff', x, 72 - Math.round((k - 55) * .9), e - x, 1); }
+  if (o.poly && song.comp) for (const c of song.comp) { if (c.t > t1) break; if (c.t + c.d < t0) continue; const x = X(c.t), e = Math.max(x + 2, X(c.t + c.d) - 1); R(o.chord.on && t >= c.t && t < c.t + c.d ? '#fff' : night ? '#6f82c9' : '#d9ecff', x, 78 - Math.round((c.m - 45) * .6), e - x, 2); }
+  else for (let i = first(song.chords, t0); i < song.chords.length && song.chords[i].t < t1; i++) { const c = song.chords[i], x = X(c.t), e = X(c.t + c.d) - 1, hot = o.chord.on && t >= c.t && t < c.t + c.d; for (const k of c.m) R(hot ? '#fff' : night ? '#6f82c9' : '#d9ecff', x, 72 - Math.round((k - 55) * .9), e - x, 1); }
   // ground follows the bass
   const G = night ? ['#2c6b4c', '#4a2a3f', '#5d3750'] : ['#3fa34a', '#b8622c', '#d47a3c']; let gy = 88;
   R(G[1], 0, 88, w, 12); R(G[0], 0, 87, w, 2);
