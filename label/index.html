@@ -32,7 +32,7 @@ main{display:grid;gap:20px 28px;grid-template-columns:minmax(0,1fr)}@media(min-w
 <section id="left" aria-label="라벨 그리기">
 <div class="tabs" id="tabs"></div>
 <div id="stage"><canvas id="ed" aria-label="선택한 라벨. 글자와 그림을 끌어서 옮기세요"></canvas></div>
-<div class="row tools"><label class="file hot">그림 넣기<input type="file" id="pic" accept="image/*"></label><button id="addt">글자 넣기</button><button id="undo">되돌리기</button><button id="redo">다시 하기</button></div>
+<div class="row tools"><label class="file hot">그림 넣기<input type="file" id="pic" accept="image/*"></label><button id="addt">글자 넣기</button><button id="dels" disabled>고른 것 지우기</button><button id="delt">글자 모두 지우기</button><button id="undo">되돌리기</button><button id="redo">다시 하기</button></div>
 <p id="msg" role="status" hidden></p>
 </section>
 <section aria-label="설정">
@@ -40,7 +40,7 @@ main{display:grid;gap:20px 28px;grid-template-columns:minmax(0,1fr)}@media(min-w
 .box{background:var(--card);border-radius:14px;padding:14px 16px;margin-bottom:14px}h2{font-size:23px;line-height:1.2;margin:0 0 10px}
 .g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 14px}.g .w{grid-column:1/-1}.g label{display:grid;gap:2px;font-weight:600;align-content:start}.g output{font-weight:400}
 .box button,.box select,.box input[type=text],textarea{background:var(--bg)}.box .hot{background:var(--red)}.box button[aria-pressed=true]{background:var(--ink)}
-#layers{display:grid;gap:6px;margin-bottom:12px}#layers button{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#layers{display:grid;gap:6px;margin-bottom:12px}#layers div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px}#layers [data-l]{text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 textarea{min-height:76px;resize:vertical}
 #sheet{display:block;width:100%;max-width:330px;margin:auto;background:#fff;cursor:pointer;border:1px solid #0003}
 .chk{display:flex!important;gap:10px!important;align-items:center;min-height:44px}.chk input{width:22px;height:22px;accent-color:var(--red);flex:none}
@@ -131,8 +131,8 @@ const ui = () => {
   const strip = cur[0] === 's', big = P.filter(p => p.k !== 'strip').map(p => [p.id, p.n]).concat([[strip ? cur : 's1', '띠 라벨']]);
   $('tabs').innerHTML = big.map(([i, n]) => `<button data-p="${i}" aria-pressed="${i === cur}">${n}</button>`).join('') + (strip ? P.filter(p => p.k === 'strip').map(p => `<button data-p="${p.id}" aria-pressed="${p.id === cur}">${p.n.slice(2)}</button>`).join('') : '');
   const l = S.L[cur]; $('kinds').innerHTML = KINDS.map(([k, n]) => `<button data-k="${k}" aria-pressed="${k === l.kind}">${n}</button>`).join(''); $('c1').value = l.c1; $('c2').value = l.c2; $('c2').disabled = l.kind === 'plain'; $('ox').value = S.ox; $('oy').value = S.oy; $('lines').checked = !!S.lines;
-  $('layers').innerHTML = [...l.items].reverse().map(i => `<button data-l="${i.id}" aria-pressed="${i.id === sel}">${i.t === 'i' ? '그림' : esc(i.text.replace(/\n/g, ' ') || '빈 글자')}</button>`).join('') || '<p>아직 비어 있어요. 그림이나 글자를 넣어 보세요.</p>';
-  l.items.forEach(face); props(); draw();
+  $('layers').innerHTML = [...l.items].reverse().map(i => { const n = i.t === 'i' ? '그림' : esc(i.text.replace(/\n/g, ' ') || '빈 글자'); return `<div><button data-l="${i.id}" aria-pressed="${i.id === sel}">${n}</button><button data-x="${i.id}" aria-label="${n} 지우기">지우기</button></div>`; }).join('') || '<p>아직 비어 있어요. 그림이나 글자를 넣어 보세요.</p>';
+  $('dels').disabled = !me(); $('delt').disabled = !l.items.some(i => i.t === 't'); l.items.forEach(face); props(); draw();
 };
 const rng = (id, n, v, a, b, s, u) => `<label for="${id}"><span>${n} <output id="${id}-o">${v}${u}</output></span><input type="range" id="${id}" min="${a}" max="${b}" step="${s}" value="${v}" data-u="${u}"></label>`;
 const props = () => {
@@ -145,7 +145,10 @@ const props = () => {
 $('tabs').onclick = e => { const p = e.target.dataset.p; if (p) { cur = p; sel = null; ui(); } };
 $('kinds').onclick = e => { const k = e.target.dataset.k; if (k) { const l = S.L[cur]; l.kind = k; if (k !== 'plain' && l.c1 === '#ffffff' && l.c2 === '#dddddd') [l.c1, l.c2] = { vinyl: ['#1b1a14', '#6b675a'], pixel: ['#4aa3f5', '#ffffff'], rays: ['#ffd52e', '#ff9d2e'], check: ['#ffffff', '#e0322b'] }[k]; commit(); ui(); } };
 for (const c of ['c1', 'c2']) $(c).oninput = e => { S.L[cur][c] = e.target.value; draw(); soon(); };
-$('layers').onclick = e => { const l = e.target.dataset.l; if (l) { sel = l; ui(); } };
+const drop = keep => { S.L[cur].items = S.L[cur].items.filter(keep); if (!me()) sel = null; commit(); ui(); say('지웠어요. 되돌리기를 누르면 돌아와요.'); };
+$('dels').onclick = () => { if (me()) drop(i => i.id !== sel); };
+$('delt').onclick = () => drop(i => i.t !== 't');
+$('layers').onclick = e => { const l = e.target.dataset.l, x = e.target.dataset.x; if (x) return drop(i => i.id !== x); if (l) { sel = l; ui(); } };
 $('prop').addEventListener('input', e => { const i = me(), t = e.target; if (!i) return; const k = t.id;
   if (t.type === 'range') { i[k] = +t.value; $(k + '-o').textContent = t.value + t.dataset.u; } else if (k === 'pix') i.pix = t.checked; else i[k] = t.value;
   if (k === 'arc') { if (i.arc) { i.r ??= 50; i.rot = 0; if (i.size > 14) i.size = 7; } props(); } if (k === 'text' || k === 'font') { face(i); const b = $('layers').querySelector(`[data-l="${i.id}"]`); if (b) b.textContent = i.text.replace(/\n/g, ' ') || '빈 글자'; } draw(); soon(); });
@@ -161,7 +164,7 @@ const addPic = async f => { if (!f) return; say(''); const u = URL.createObjectU
 $('pic').onchange = e => { addPic(e.target.files[0]); e.target.value = ''; };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); addPic(e.dataTransfer.files[0]); });
 $('undo').onclick = () => jump(past, next); $('redo').onclick = () => jump(next, past);
-addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); e.shiftKey ? jump(next, past) : jump(past, next); } });
+addEventListener('keydown', e => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z' && !/TEXTAREA|INPUT/.test(e.target.tagName)) { e.preventDefault(); e.shiftKey ? jump(next, past) : jump(past, next); } if ((e.key === 'Delete' || e.key === 'Backspace') && me() && !/TEXTAREA|INPUT|SELECT/.test(e.target.tagName)) { e.preventDefault(); $('dels').click(); } });
 $('copy').onclick = () => { S.L.d2 = JSON.parse(JSON.stringify(S.L.d1)); for (const i of S.L.d2.items) i.id = uid(); cur = 'd2'; sel = null; commit(); ui(); say('CD 2에 똑같이 넣었어요.'); };
 $('wipe').onclick = () => { S.L[cur] = { c1: '#ffffff', c2: '#dddddd', kind: 'plain', items: [] }; sel = null; commit(); ui(); say('비웠어요. 되돌리기를 누르면 돌아와요.'); };
 for (const k of ['ox', 'oy']) $(k).onchange = e => { S[k] = Math.max(-10, Math.min(10, +e.target.value || 0)); e.target.value = S[k]; commit(); }; $('lines').onchange = e => { S.lines = e.target.checked; commit(); };
