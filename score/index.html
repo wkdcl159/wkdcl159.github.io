@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>악보 편곡기</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="악보 사진이나 PDF를 넣으면 음표를 읽어서 재즈, 펑크, 피아노, 오케스트라로 편곡해 주는 도구">
+<link rel="icon" href="../img/favicon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=IBM+Plex+Sans+KR:wght@400;600&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101816);--ink:light-dark(#10201b,#eef6f2);--soft:light-dark(#e9f1ed,#1f2b27);--dim:light-dark(#4d625a,#a5bab1);--mint:#5fe0b0;--dk:#10201b;--red:#ff4f3a}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "IBM Plex Sans KR","Apple SD Gothic Neo",sans-serif;overflow-x:clip;padding-bottom:170px;word-break:keep-all}
+.band{padding:clamp(22px,4vw,44px) max(16px,calc((100vw - 1040px)/2))}
+h1,h2,.gn{font-family:"Black Han Sans","IBM Plex Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+h1{font-size:clamp(42px,11vw,76px)}h2{font-size:28px}p{margin:8px 0}
+button,.btn{font-family:inherit;font-size:16px;font-weight:600;line-height:1.2;color:var(--ink);background:var(--soft);border:0;border-radius:8px;min-height:46px;padding:8px 16px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible,.btn:focus-within{outline:3px solid var(--red);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.hero{background:var(--mint);color:var(--dk);position:relative;isolation:isolate;overflow:hidden;padding-bottom:84px}
+.hero::before{content:"";position:absolute;z-index:-1;inset:auto 0 20px;height:46px;background:repeating-linear-gradient(var(--dk) 0 2px,transparent 2px 11px);opacity:.8}
+.hero p{max-width:34em}.hero .row{margin-top:18px}
+.btn{position:relative;background:var(--dk);color:#fff;padding:12px 22px;min-height:54px;font-size:18px}.btn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+.hero button{background:#fff;color:var(--dk);min-height:54px}
+#tx{margin-top:16px;max-width:680px}#tx label{font-weight:600}#tt{display:block;width:100%;margin:6px 0 10px;border:0;border-radius:8px;padding:12px;font:16px/1.5 "IBM Plex Sans KR",sans-serif;background:#fff;color:var(--dk);resize:vertical}#tt::placeholder{color:#5b6d66}.hero .dark{background:var(--dk);color:#fff}
+.pr{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.pr button{min-height:44px;padding:6px 14px}
+body.over .hero{outline:5px dashed var(--dk);outline-offset:-10px}
+#prog{height:6px;background:#10201b30;margin-top:14px;border-radius:3px;overflow:hidden}#prog i{display:block;height:100%;width:0;background:var(--dk)}
+#msg{font-weight:600;min-height:1.5em;margin:14px 0 0}
+#view{overflow:auto;max-height:min(62vh,640px);background:var(--soft);border-radius:8px;margin-top:14px;position:relative;overscroll-behavior:contain}
+.pg{position:relative;display:block}.pg img,.pg canvas{display:block;width:100%}.pg canvas{position:absolute;inset:0;height:100%;cursor:pointer}
+#roll{display:block;width:100%;height:240px;border-radius:8px;background:var(--soft);margin-top:14px}
+.hint{color:var(--dim);font-size:15px}
+#edit{margin-top:10px;background:var(--soft);border-radius:8px;padding:10px 12px}#edit button{background:var(--bg)}#edit b{min-width:5.5em}
+#gen{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:16px}
+@media(min-width:720px){#gen{grid-template-columns:repeat(5,minmax(0,1fr))}}
+#gen button{height:92px;align-items:flex-end;justify-content:flex-start;text-align:left;padding:12px;background:var(--c);color:var(--t,#10201b);border-radius:8px;position:relative}
+#gen .gn{font-size:25px}#gen .gn small{display:block;font:600 14px/1.2 "IBM Plex Sans KR",sans-serif;margin-top:3px}
+#gen [aria-pressed=true]{outline:4px solid var(--ink);outline-offset:2px}
+#gen [aria-pressed=true]::after{content:"";position:absolute;right:12px;top:12px;width:12px;height:12px;border-radius:50%;background:currentColor}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px 32px;margin-top:22px}.ctl label{font-weight:600}.ctl output{float:right}
+input[type=range]{width:100%;height:36px;accent-color:var(--ink);margin:0}
+.bar{position:fixed;inset:auto 0 0;background:var(--dk);color:#fff;padding:10px max(16px,calc((100vw - 1040px)/2)) calc(12px + env(safe-area-inset-bottom));z-index:5}
+.bar .t{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:15px}.bar .t span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar input{accent-color:var(--mint);height:28px}.bar .row{flex-wrap:nowrap}.bar button{background:#2b3b35;color:#fff;padding:8px 12px;white-space:nowrap}#play{background:var(--mint);color:var(--dk);flex:1}
+.bar :focus-visible{outline-color:var(--mint)}
+a{color:inherit}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<header class="band hero">
+<h1>악보 편곡기</h1>
+<p>악보나 계이름을 넣으면 음표를 읽어서 재즈, 펑크, 피아노, 오케스트라 같은 다른 장르로 다시 연주해요.</p>
+<div class="row"><label class="btn">악보 넣기<input id="file" type="file" multiple accept="image/*,application/pdf,.pdf,.musicxml,.xml,.mxl,.mid,.midi,.txt,text/plain" aria-describedby="fmt"></label><button id="txb" aria-expanded="false" aria-controls="tx">계이름 넣기</button><button id="demo">예시 악보 쓰기</button></div>
+<form id="tx" hidden><label for="tt">계이름을 붙여 넣으세요</label><textarea id="tt" rows="10" spellcheck="false" autocapitalize="off" placeholder="BPM 120
+
+[INTRO]
+01
+RH: 도4 미4 솔4 미4 파4 라4 도5 라4
+LH: 도3 솔3 파3 (라3 도4)"></textarea><div class="row"><button type="submit" class="dark">계이름 분석하기</button></div>
+<p>RH는 오른손, LH는 왼손이에요. 한 줄이 한 마디이고, 적은 개수만큼 박자를 똑같이 나눠요. 괄호 안은 동시에 치는 음, <b>-</b>는 앞 음 늘이기, <b>쉼</b>은 쉼표, <b>라4:2</b>는 두 칸 길이예요. RH, LH 없이 멜로디만 적어도 돼요.</p></form>
+<p id="fmt">사진, 화면 캡처, PDF, MusicXML, MIDI. 여러 장이면 순서대로 한꺼번에 고르세요.</p>
+<p id="msg" role="status"></p><div id="prog" hidden><i></i></div>
+</header>
+<section class="band" id="sheet">
+<h2>읽은 악보</h2>
+<p id="info"></p>
+<div id="view" tabindex="0" aria-label="읽은 악보"></div><canvas id="roll" role="img" aria-label="읽은 음표" hidden></canvas>
+<div class="pr" id="secs" hidden></div>
+<div id="edit" class="row" hidden><b id="en"></b><button id="up">반음 올리기</button><button id="dn">반음 내리기</button><button id="del">지우기</button></div>
+<p class="hint" id="tip"></p>
+</section>
+<section class="band" style="padding-top:0">
+<h2>장르 고르기</h2>
+<div id="gen"></div>
+<div class="ctl">
+<div><label for="bpm">빠르기 <output id="bpmO"></output></label><input id="bpm" type="range" min="50" max="220"></div>
+<div><label for="tp">조옮김 <output id="tpO"></output></label><input id="tp" type="range" min="-6" max="6" value="0"></div>
+</div>
+<div class="row" style="margin-top:14px"><button id="again">다른 느낌으로 다시 편곡</button></div>
+<p class="hint">악보는 이 기기 안에서만 읽고 어디에도 올라가지 않아요. 아이폰에서 소리가 안 나면 무음 모드를 꺼 주세요. 악기 소리는 FluidR3 GM (<a href="https://github.com/gleitz/midi-js-soundfonts">midi-js-soundfonts</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>)이에요.</p>
+</section>
+<div class="bar">
+<p class="t"><span id="st" role="status"></span><span id="tm">0:00</span></p>
+<input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치">
+<div class="row"><button id="play" disabled>듣기</button><button id="mp3" disabled>MP3</button><button id="wav" disabled>WAV</button><button id="mid" disabled>MIDI</button></div>
+</div>
+<script src="arrange.js"></script><script src="synth.js"></script><script src="parse.js"></script><script src="omr.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+const GEN=[['jazz','재즈','색소폰, 워킹 베이스','#ffb52e'],['funk','펑크','Funk, 슬랩 베이스','#ff7ac0'],['punk','펑크 록','Punk, 전기 기타','#ff4f3a'],['piano','피아노','솔로 연주','#f3efe6'],['orch','오케스트라','현악, 관악, 팀파니','#6a3bff','#fff'],['bossa','보사노바','나일론 기타, 플루트','#a5e04a'],['lofi','로파이','전자 피아노, 느린 드럼','#b9a7e8'],['chip','8비트','게임기 소리','#2f7bff','#fff'],['box','오르골','뮤직 박스','#ffd9ea'],['raw','원본 그대로','읽은 대로 확인','#cfdcd6']];
+let S=null,A=null,style='jazz',seed=7,pages=[],name='',base=100,bpm=100,tp=0,out=null,buf=null,rev=0,busy=false,ctx=null,src=null,t0=0,pos=0,on=false,sel=null,job=0,want=false;
+const say=t=>$('msg').textContent=t,st=t=>$('st').textContent=t;
+const tick=()=>new Promise(r=>setTimeout(r,20));
+function script(u){return new Promise((y,n)=>{const s=document.createElement('script');s.src=u;s.onload=y;s.onerror=()=>n(Error('인터넷 연결을 확인해 주세요'));document.head.append(s)})}
+/* 장르 버튼 */
+for(const [k,n,d,c,t] of GEN){const b=document.createElement('button');b.style.setProperty('--c',c);if(t)b.style.setProperty('--t',t);b.dataset.k=k;b.innerHTML=`<span class="gn">${n}<small>${d}</small></span>`;b.onclick=()=>{style=k;tempo();dirty(true)};$('gen').append(b)}
+const gname=()=>GEN.find(g=>g[0]==style)[1];
+function tempo(){bpm=Math.max(50,Math.min(220,Math.round(ARR.STY[style].bpm(base))));$('bpm').value=bpm}
+function ui(){for(const b of $('gen').children)b.setAttribute('aria-pressed',b.dataset.k==style);$('bpmO').textContent=bpm;$('tpO').textContent=tp?`${Math.abs(tp)}반음 ${tp>0?'위':'아래'}`:'그대로';
+ $('play').disabled=!S;$('play').textContent=on?'멈추기':busy&&want?'만드는 중':'듣기';for(const k of ['mp3','wav','mid'])$(k).disabled=!S||busy;time()}
+const total=()=>buf?buf.duration:out?out.beats*60/bpm:0,now=()=>on?Math.min(total(),pos+ctx.currentTime-t0):pos;
+function time(){$('tm').textContent=mmss(now())+' / '+mmss(total());$('seek').value=total()?now()/total()*1000:0}
+function stop(){if(src){src.onended=null;try{src.stop()}catch{}src=null}if(on)pos=now();on=false}
+function start(at){stop();src=ctx.createBufferSource();src.buffer=buf;src.connect(ctx.destination);src.start(0,at);t0=ctx.currentTime;pos=at;on=true;src.onended=()=>{on=false;src=null;pos=0;ui();mark()};ui();loop()}
+function loop(){if(!on)return;time();mark();requestAnimationFrame(loop)}
+const wake=()=>{ctx||=new (window.AudioContext||webkitAudioContext)();if(ctx.state!='running')ctx.resume()};
+function dirty(play){const was=on||play&&S;rev++;stop();pos=0;buf=null;if(S){A=ARR.analyze(S);out=ARR.make(S,A,style,{seed})}ui();mark();if(was&&S){want=true;wake();make()}else st(S?gname()+' 편곡 준비됨':'')}
+let timer=0;const soon=()=>{clearTimeout(timer);const w=on||want;rev++;stop();buf=null;ui();timer=setTimeout(()=>dirty(w),350)};
+async function make(at=0){if(busy)return;busy=true;ui();let ok=false;try{while(!buf){const r=rev;st(gname()+' 만드는 중');await tick();const o=ARR.make(S,A,style,{seed}),b=await SYN.render(o,bpm,tp,p=>st(p<1?`악기 준비 중 ${Math.round(p*100)}%`:gname()+' 연주 만드는 중'));if(r==rev){out=o;buf=b}}ok=true;st(gname()+' 편곡')}catch(e){console.error(e);st(e.message&&/[가-힣]/.test(e.message)?e.message:'소리를 만들지 못했어요. 다시 눌러 주세요')}finally{busy=false}
+ if(ok&&want){want=false;start(at)}want=false;ui();return ok}
+$('play').onclick=()=>{wake();if(on){stop();ui();return}if(buf)start(pos>=total()-.1?0:pos);else{want=true;make()}};
+$('seek').oninput=e=>{if(!buf){e.target.value=0;return}const t=e.target.value/1000*total();if(on)start(Math.min(t,total()-.05));else{pos=t;time();mark()}};
+$('bpm').oninput=e=>{bpm=+e.target.value;soon()};$('tp').oninput=e=>{tp=+e.target.value;soon()};
+$('again').onclick=()=>{seed=seed*31+11&0xffff;dirty(true)};
+function save(b,x){const a=document.createElement('a'),n=(name||'악보').replace(/[\\/:*?"<>|]/g,' ').trim();a.href=URL.createObjectURL(b);a.download=`${n} ${gname()}.${x}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+async function exp(k){if(k=='mid')return save(SYN.midi(out,bpm,tp),'mid');if(!buf&&!await make())return;busy=true;ui();try{if(k=='wav')save(SYN.wav(buf),'wav');else save(await SYN.mp3(buf,p=>st(`MP3 만드는 중 ${Math.round(p*100)}%`)),'mp3');st('저장했어요')}catch(e){st(e.message||'저장하지 못했어요')}busy=false;ui()}
+for(const k of ['mp3','wav','mid'])$(k).onclick=()=>exp(k);
+/* 악보 보기 */
+const NM=['도','도#','레','미♭','미','파','파#','솔','솔#','라','시♭','시'],nn=p=>`${NM[p%12]} (${['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'][p%12]}${Math.floor(p/12)-1})`;
+let lastM=-1;
+function show(){$('view').textContent='';$('view').hidden=!pages.length;$('roll').hidden=!!pages.length;sel=null;$('edit').hidden=true;
+ pages.forEach((p,i)=>{const d=document.createElement('div');d.className='pg';const im=new Image();im.src=p.url;im.alt=`악보 ${i+1}쪽`;im.width=p.w;im.height=p.h;im.style.height='auto';const c=document.createElement('canvas'),k=Math.min(1,1400/p.w);c.width=p.w*k;c.height=p.h*k;p.c=c;p.k=k;d.append(im,c);$('view').append(d);
+  c.onclick=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*p.w,y=(e.clientY-r.top)/r.height*p.h,lim=22/r.width*p.w;let b=null,bv=1e9;for(const n of S.notes)if(n.page==i){const v=Math.hypot(n.x-x,n.y-y);if(v<bv){bv=v;b=n}}sel=b&&bv<Math.max(lim,b.r*2)?b:null;edit()}});
+ const Q=S.sections||[];$('secs').hidden=!Q.length;$('secs').textContent='';for(const q of Q){const b=document.createElement('button');b.textContent=q.name;b.onclick=()=>{const t=S.measures[Math.min(q.m,S.measures.length-1)].t*60/bpm;if(on)start(t);else{pos=t;wake();if(buf)start(t);else{want=true;make(t)}}};$('secs').append(b)}
+ lastM=-2;mark()}
+function edit(){$('edit').hidden=!sel;if(sel)$('en').textContent=nn(sel.p);lastM=-2;mark()}
+const touch=()=>{edit();clearTimeout(timer);rev++;stop();buf=null;pos=0;ui();timer=setTimeout(()=>dirty(false),300)};
+$('up').onclick=()=>{if(sel.p<108)sel.p++;touch()};$('dn').onclick=()=>{if(sel.p>21)sel.p--;touch()};$('del').onclick=()=>{if(S.notes.length<2)return;S.notes=S.notes.filter(n=>n!=sel);sel=null;touch()};
+function mark(){if(!S)return;const b=now()*bpm/60;let m=-1;if(on||pos>0)m=S.measures.findIndex(x=>b<x.t+x.len);
+ if(!pages.length)return roll(on||pos>0?b:-1);if(m==lastM)return;lastM=m;
+ pages.forEach((p,i)=>{const x=p.c.getContext('2d'),k=p.k;x.setTransform(k,0,0,k,0,0);x.clearRect(0,0,p.w,p.h);
+  S.measures.forEach((q,j)=>{if(q.page!=i||!q.box)return;const [a,b,c,d]=q.box;if(j==m){x.fillStyle='#5fe0b066';x.fillRect(a,b,c-a,d-b)}if(!q.ok){x.strokeStyle='#ff7a00';x.lineWidth=2.5/k;x.setLineDash([9/k,6/k]);x.strokeRect(a,b,c-a,d-b);x.setLineDash([])}});
+  for(const n of S.notes)if(n.page==i){x.beginPath();x.arc(n.x,n.y,n.r*(n==sel?1.5:.95),0,7);x.fillStyle=n==sel?'#ff4f3a':n.s==0?'#6a3bffb0':'#0a9a6ab0';x.fill()}});
+ if(m>=0&&on){const q=S.measures[m],p=pages[q.page];if(p&&q.box){const v=$('view'),f=p.c.clientWidth/p.w,y=p.c.parentElement.offsetTop+q.box[1]*f,h=(q.box[3]-q.box[1])*f;if(y<v.scrollTop||y+h>v.scrollTop+v.clientHeight)v.scrollTo({top:Math.max(0,y-20),behavior:'smooth'})}}}
+function roll(b){const c=$('roll'),D=Math.min(2,devicePixelRatio||1),w=c.clientWidth*D,h=c.clientHeight*D;if(!w)return;if(c.width!=w||c.height!=h){c.width=w;c.height=h}const x=c.getContext('2d');x.clearRect(0,0,w,h);const win=16,s=Math.max(0,Math.min(S.beats-win,(b<0?0:b)-4)),ps=S.notes.map(n=>n.p),lo=Math.min(...ps)-2,hi=Math.max(...ps)+2,r=h/(hi-lo+1),dk=matchMedia('(prefers-color-scheme:dark)').matches;
+ x.fillStyle=dk?'#fff2':'#0002';for(const m of S.measures)if(m.t>=s&&m.t<s+win)x.fillRect((m.t-s)/win*w,0,D,h);for(const n of S.notes)if(n.t<s+win&&n.t+n.d>s){x.fillStyle=n.s==0?(dk?'#a98bff':'#6a3bff'):(dk?'#5fe0b0':'#0a9a6a');x.fillRect((n.t-s)/win*w+D,(hi-n.p)*r,Math.max(3*D,n.d/win*w-2*D),Math.max(3*D,r*.9))}if(b>=0){x.fillStyle='#ff4f3a';x.fillRect((b-s)/win*w,0,2*D,h)}}
+addEventListener('resize',()=>{lastM=-2;mark()});
+/* 악보 넣기 */
+function gray(im,W,H){const c=document.createElement('canvas');c.width=W;c.height=H;const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,W,H);x.drawImage(im,0,0,W,H);return c}
+const toG=c=>{const d=c.getContext('2d').getImageData(0,0,c.width,c.height).data,g=new Uint8Array(c.width*c.height);for(let i=0;i<g.length;i++)g[i]=d[i*4]*.3+d[i*4+1]*.59+d[i*4+2]*.11;return g};
+const blob=c=>new Promise(r=>c.toBlob(r,'image/jpeg',.85));
+async function addPage(c,P){P.push({g:toG(c),w:c.width,h:c.height,url:URL.createObjectURL(await blob(c))});c.width=c.height=0}
+async function images(f,P){const pdf=/\.pdf$/i.test(f.name)||f.type=='application/pdf';
+ if(pdf){const L=await import('./lib/pdf.min.mjs');L.GlobalWorkerOptions.workerSrc=new URL('lib/pdf.worker.min.mjs',location.href).href;let d;try{d=await L.getDocument({data:await f.arrayBuffer(),isEvalSupported:false}).promise}catch(e){throw Error(e.name=='PasswordException'?'비밀번호가 걸린 PDF는 열 수 없어요':'PDF를 열지 못했어요')}
+  for(let i=1;i<=Math.min(d.numPages,20);i++){say(`PDF 여는 중 ${i}/${Math.min(d.numPages,20)}쪽`);const g=await d.getPage(i),v=g.getViewport({scale:1}),q=g.getViewport({scale:1700/v.width}),c=document.createElement('canvas');c.width=q.width;c.height=q.height;await g.render({canvasContext:c.getContext('2d'),viewport:q,background:'#fff'}).promise;await addPage(c,P)}d.destroy();return}
+ const u=URL.createObjectURL(f),im=new Image();im.src=u;try{await im.decode()}catch{throw Error('이 그림은 열 수 없어요. JPG나 PNG로 바꿔서 넣어 주세요')}let W=im.naturalWidth,H=im.naturalHeight;const k=Math.min(1,2800/Math.max(W,H),Math.sqrt(7e6/(W*H)));await addPage(gray(im,Math.round(W*k),Math.round(H*k)),P);URL.revokeObjectURL(u)}
+function done(s,n,P){S=s;name=n;pages.forEach(p=>p.url.startsWith('blob:')&&!P.includes(p)&&URL.revokeObjectURL(p.url));pages=P;base=S.bpm&&S.bpm>30?Math.min(240,S.bpm):100;tp=0;$('tp').value=0;tempo();
+ const K=ARR.analyze(S).K;$('info').textContent=`${n}. 마디 ${S.measures.length}개, 음표 ${S.notes.length}개, ${S.ts[0]}/${S.ts[1]}박자, ${['C','D♭','D','E♭','E','F','F#','G','A♭','A','B♭','B'][K.r]} ${K.minor?'단조':'장조'}`;
+ $('tip').textContent=P.length?(S.bad?`주황 점선 마디 ${S.bad}개는 박자가 안 맞아서 잘못 읽었을 수 있어요. `:'')+'보라색과 초록색 점이 읽은 음표예요. 틀린 음은 눌러서 고치세요. 장르에서 "원본 그대로"를 고르면 읽은 대로 들어볼 수 있어요.':'';show();dirty(false)}
+async function take(fs){fs=[...fs];if(!fs.length)return;const j=++job;stop();want=false;ui();$('prog').hidden=false;const bar=p=>$('prog').firstChild.style.width=p*100+'%';bar(.02);const n=fs[0].name.replace(/\.[^.]+$/,'').normalize('NFC');
+ try{const tf=fs.find(f=>/\.txt$/i.test(f.name)||f.type=='text/plain');if(tf){const t=await tf.text();if(j==job){$('tt').value=t;useText(t,n)}return}const mus=fs.find(f=>/\.(musicxml|xml|mxl|midi?)$/i.test(f.name)||/midi/.test(f.type));if(mus){say('악보 읽는 중');const s=await PARSE.file(mus);if(j==job){done(s,mus.name.replace(/\.[^.]+$/,'').normalize('NFC'),[]);say('다 읽었어요. 장르를 골라 들어보세요')}return}
+  if(fs.some(f=>/^(audio|video)\//.test(f.type)))throw Error('여기는 악보를 넣는 곳이에요. 음악 파일 대신 악보 사진이나 PDF를 넣어 주세요');
+  const P=[];say('그림 여는 중');for(const f of fs)await images(f,P);if(j!=job)return;say('인식 도구 준비 중');bar(.08);if(!window.tf)await script('lib/tf.min.js');await OMR.load();if(j!=job)return;
+  const s=await OMR.read(P,p=>{if(j==job){say(`음표 찾는 중 ${Math.round(p*100)}%`);bar(.1+.9*p)}});if(j!=job)return;if(!s.notes.length)throw Object.assign(Error(),{code:'none'});P.forEach(p=>p.g=null);done(s,n,P);say(s.errs?`${s.errs}쪽은 오선을 못 찾아서 뺐어요. 나머지는 읽었어요`:'다 읽었어요. 장르를 골라 들어보세요');$('sheet').scrollIntoView({behavior:'smooth'})}
+ catch(e){if(j!=job)return;console.error(e);say({none:'오선이나 음표를 찾지 못했어요. 악보가 똑바로, 화면에 꽉 차게 나온 사진으로 넣어 주세요',small:'악보가 너무 작게 나왔어요. 더 크고 선명한 그림으로 넣어 주세요',big:'그림이 너무 커요. 한 쪽씩 나눠서 넣어 주세요'}[e.code]||(/[가-힣]/.test(e.message)?e.message:'악보를 읽지 못했어요. 다른 파일로 해 보세요'))}
+ finally{if(j==job)$('prog').hidden=true}}
+$('file').onchange=e=>{take(e.target.files);e.target.value=''};
+for(const e of ['dragover','drop','dragleave'])addEventListener(e,v=>{v.preventDefault();document.body.classList.toggle('over',e=='dragover');if(e=='drop'&&v.dataTransfer)take(v.dataTransfer.files)});
+async function demo(s){const j=++job;$('prog').hidden=true;try{const d=await (await fetch('demo.json')).json();if(j!=job)return;done(d,'환희의 송가 (베토벤)',[{url:'demo.png',w:d.w,h:d.h}]);say(s?'예시 악보를 넣었어요':'')}catch(e){console.error(e);if(j==job)say('예시 악보를 받지 못했어요')}}
+$('txb').onclick=()=>{const o=$('tx').hidden;$('tx').hidden=!o;$('txb').setAttribute('aria-expanded',o);if(o)$('tt').focus()};
+function useText(t,n){++job;$('prog').hidden=true;try{const s=PARSE.text(t);done(s,n,[]);say(s.warn.length?`읽지 못한 글자 ${s.warn.length}개는 쉼표로 넣었어요: ${s.warn.slice(0,3).join(', ')}`:'계이름을 다 읽었어요. 장르를 골라 들어보세요');$('sheet').scrollIntoView({behavior:'smooth'})}catch(e){console.error(e);say(/[가-힣]/.test(e.message)?e.message:'계이름을 읽지 못했어요')}}
+$('tx').onsubmit=e=>{e.preventDefault();useText($('tt').value,'계이름')};
+$('demo').onclick=()=>demo(1);ui();demo(0);
+}
+</script>
+</body>
+</html>
