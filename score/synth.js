@@ -40,20 +40,30 @@ const DG={jazz:.8,funk:.42,punk:.36,orch:.6,bossa:.5,lofi:.55,chip:.95};function
 async function render(a,bpm,tp=0,prog){
  const B=60/bpm,need=new Set();for(const k of a.tracks)if(R[k.inst])for(const n of k.notes)need.add(k.inst+'|'+pick(k.inst,n.p+tp));
  const S={};let dn=0;const L=[...need];await Promise.all(Array.from({length:6},async()=>{while(L.length){const q=L.pop(),[i,m]=q.split('|');S[q]=await sample(i,+m);prog&&prog(++dn/need.size)}}));
- const len=a.beats*B+2.2,ctx=new OfflineAudioContext(2,Math.ceil(len*SR),SR),mix=ctx.createGain(),cp=ctx.createDynamicsCompressor();cp.threshold.value=-16;cp.ratio.value=3;cp.attack.value=.008;cp.release.value=.18;
- let out=mix;if(a.style=='lofi'){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=5200;f.Q.value=.3;mix.connect(f);out=f}if(a.rawLevel)out.connect(ctx.destination);else{out.connect(cp);cp.connect(ctx.destination)}
+ const len=a.beats*B+2.2,full=dctx||(dctx=new OfflineAudioContext(2,1,SR)),dry=full.createBuffer(2,Math.ceil(len*SR),SR),CH=16,nc=Math.ceil(len/CH);
+ // 긴 곡은 16초씩 만들어 이어 붙인다
+ for(let c=0;c<nc;c++){const t0=c*CH,inn=t=>t*B>=t0&&t*B<t0+CH,q={...a,tracks:a.tracks.map(k=>({...k,notes:k.notes.filter(n=>inn(n.t))})).filter(k=>k.notes.length),drums:a.drums.filter(h=>inn(h.t))};if(!q.tracks.length&&!q.drums.length)continue;
+  let e=t0+2.8;for(const k of q.tracks)for(const n of k.notes)e=Math.max(e,(n.t+n.d)*B+.6);for(const h of q.drums)e=Math.max(e,h.t*B+2.7);const b=await part(q,B,tp,S,t0,Math.min(len,e+(a.rev?2.6:0))-t0);const o=t0*SR|0;for(let i=0;i<2;i++){const d=dry.getChannelData(i),x=b.getChannelData(i),m=Math.min(x.length,d.length-o);for(let j=0;j<m;j++)d[o+j]+=x[j]}
+  prog&&prog(1+(c+1)/nc);await new Promise(r=>setTimeout(r))}
+ return master(a,dry,len)}
+const run=ctx=>new Promise((y,n)=>{ctx.oncomplete=e=>y(e.renderedBuffer);const p=ctx.startRendering();p&&p.catch&&p.catch(n)});
+async function part(a,B,tp,S,T0,len){
+ const ctx=new OfflineAudioContext(2,Math.max(1,Math.ceil(len*SR)),SR),mix=ctx.createGain();let out=mix;if(a.style=='lofi'){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=5200;f.Q.value=.3;mix.connect(f);out=f}out.connect(ctx.destination);
  let rv=null;if(a.rev){const T=a.style=='orch'?2.6:a.style=='box'||a.style=='piano'?1.9:1.2,n=T*SR|0,ir=ctx.createBuffer(2,n,SR);for(let c=0;c<2;c++){const d=ir.getChannelData(c),r=noise(99+c);let l=0;for(let i=0;i<n;i++){const t=i/n;l+=(r()-l)*(.75-.6*t);d[i]=i<700?0:l*Math.exp(-5.5*t)}}rv=ctx.createConvolver();rv.buffer=ir;const g=ctx.createGain();g.gain.value=a.rev*1.5;rv.connect(g);g.connect(mix)}
  const pan=(g,p)=>{if(!p||!ctx.createStereoPanner)return g;const s=ctx.createStereoPanner();s.pan.value=p;g.connect(s);return s};
  for(const k of a.tracks){const g=ctx.createGain();g.gain.value=k.gain*(LV[k.inst]||1);let o=g;if(k.inst=='distortion_guitar'){const f=ctx.createBiquadFilter();f.type='lowpass';f.frequency.value=5000;g.connect(f);o=f}o=pan(o,k.pan);o.connect(mix);if(rv&&k.rev){const s=ctx.createGain();s.gain.value=k.rev;o.connect(s);s.connect(rv)}
   const H=HOLD.has(k.inst),chip=!R[k.inst],W=chip?wave(ctx,k.inst):null;
-  for(const n of k.notes){const t=n.t*B+.03,d=Math.max(.04,n.d*B),p=n.p+tp,e=ctx.createGain();let s;const v=chip?n.v*.32:n.v*n.v*1.5;
+  for(const n of k.notes){const t=n.t*B-T0+.03,d=Math.max(.04,n.d*B),p=n.p+tp,e=ctx.createGain();let s;const v=chip?n.v*.32:n.v*n.v*1.5;
    if(chip){s=ctx.createOscillator();s.setPeriodicWave(W);s.frequency.value=440*2**((p-69)/12);e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+.004);e.gain.setValueAtTime(v,Math.max(t+.004,t+d-.012));e.gain.linearRampToValueAtTime(0,t+d+.004);s.connect(e);e.connect(g);s.start(t);s.stop(t+d+.02);continue}
    const m=pick(k.inst,p);s=ctx.createBufferSource();s.buffer=S[k.inst+'|'+m];s.playbackRate.value=2**((p-m)/12);
    const rel=H?.09:k.inst=='acoustic_grand_piano'?.22:/harp|box|glock|vibra|timp|pizz/.test(k.inst)?.5:.07,at=H&&d>.25?.018:.002;
    e.gain.setValueAtTime(0,t);e.gain.linearRampToValueAtTime(v,t+at);if(H&&d>.7){e.gain.linearRampToValueAtTime(v*.82,t+d*.4);e.gain.linearRampToValueAtTime(v*.95,t+d)}else e.gain.setValueAtTime(v,t+Math.max(at,d));e.gain.setTargetAtTime(0,t+Math.max(at,d),rel/3);s.connect(e);e.connect(g);s.start(t,0);s.stop(t+d+rel*2)}}
- const dg={};for(const h of a.drums){if(!dg[h.k]){const g=ctx.createGain();g.gain.value=DL[h.k]*(DG[a.style]||.5);const o=pan(g,DP[h.k]||0);o.connect(mix);if(rv){const s=ctx.createGain();s.gain.value=/kick/.test(h.k)?.05:.5;o.connect(s);s.connect(rv)}dg[h.k]=g}const s=ctx.createBufferSource(),e=ctx.createGain();s.buffer=drum(ctx,h.k);e.gain.value=h.v;s.connect(e);e.connect(dg[h.k]);s.start(h.t*B+.03)}
+ const dg={};for(const h of a.drums){if(!dg[h.k]){const g=ctx.createGain();g.gain.value=DL[h.k]*(DG[a.style]||.5);const o=pan(g,DP[h.k]||0);o.connect(mix);if(rv){const s=ctx.createGain();s.gain.value=/kick/.test(h.k)?.05:.5;o.connect(s);s.connect(rv)}dg[h.k]=g}const s=ctx.createBufferSource(),e=ctx.createGain();s.buffer=drum(ctx,h.k);e.gain.value=h.v;s.connect(e);e.connect(dg[h.k]);s.start(h.t*B-T0+.03)}
+ return run(ctx)}
+async function master(a,dry,len){
+ const ctx=new OfflineAudioContext(2,dry.length,SR),src=ctx.createBufferSource(),cp=ctx.createDynamicsCompressor();cp.threshold.value=-16;cp.ratio.value=3;cp.attack.value=.008;cp.release.value=.18;src.buffer=dry;if(a.rawLevel)src.connect(ctx.destination);else{src.connect(cp);cp.connect(ctx.destination)}src.start(0);
  if(a.style=='lofi'){const n=SR*4,b=ctx.createBuffer(1,n,SR),d=b.getChannelData(0),r=noise(5);let l=0;for(let i=0;i<n;i++){l+=(r()-l)*.2;d[i]=l*.012;if(r()>.99985)d[i]+=r()*.12}const s=ctx.createBufferSource();s.buffer=b;s.loop=true;s.connect(cp);s.start(0);s.stop(len-1)}
- const buf=await new Promise((y,n)=>{ctx.oncomplete=e=>y(e.renderedBuffer);const p=ctx.startRendering();p&&p.catch&&p.catch(n)});
+ const buf=await run(ctx);
  let mx=0,sq=0;for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++){const v=Math.abs(d[i]);sq+=v*v;if(v>mx)mx=v}}const rm=Math.sqrt(sq/buf.length/2);const G=a.rawLevel?1:mx?Math.min(.14/rm,2.2/mx):1,fade=SR*1.2;for(let c=0;c<2;c++){const d=buf.getChannelData(c);for(let i=0;i<d.length;i++){let v=d[i]*G*Math.min(1,(d.length-i)/fade),q=Math.abs(v);if(q>.7)v=Math.sign(v)*(.7+.27*Math.tanh((q-.7)/.27));d[i]=v}}
  return buf;
 }

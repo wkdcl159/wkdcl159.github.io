@@ -9,7 +9,7 @@ async function load(base=''){
  if(W)return;const [j,b]=await Promise.all([fetch(base+'model.json').then(r=>r.json()),fetch(base+'model.bin').then(r=>r.arrayBuffer())]);
  const u=new Uint16Array(b),f=new Float32Array(u.length);
  for(let i=0;i<u.length;i++){const h=u[i],s=h>>15?-1:1,e=h>>10&31,m=h&1023;f[i]=e?s*2**(e-15)*(1+m/1024):s*2**-14*(m/1024)}
- await tf.ready();const w={};let o=0;for(const [n,sh] of j){const k=sh.reduce((a,b)=>a*b,1);w[n]=tf.tensor(f.slice(o,o+k),sh);o+=k}W=w;
+ await tf.ready();try{tf.env().set('WEBGL_DELETE_TEXTURE_THRESHOLD',8e7)}catch{}const w={};let o=0;for(const [n,sh] of j){const k=sh.reduce((a,b)=>a*b,1);w[n]=tf.tensor(f.slice(o,o+k),sh);o+=k}W=w;
 }
 function net(x){
  const c=(t,n,s=1,d=1)=>{const k=W[n+'.w'].shape[0];return tf.relu(tf.add(tf.conv2d(t,W[n+'.w'],s,(k>>1)*d,'NHWC',d,'floor'),W[n+'.b']))};
@@ -20,12 +20,13 @@ function net(x){
 }
 async function infer(im,w,h,prog){ // -> planes[NC+4] at half resolution
  if(typeof OMR_INFER!='undefined')return OMR_INFER(im,w,h);
- const w2=Math.ceil(w/16)*16,h2=Math.ceil(h/16)*16,ow=w2/2,oh=h2/2,N=NC+4,P=Array.from({length:N},()=>new Float32Array(ow*oh)),TH=384,ov=48;
- for(let y=0;y<h2;){const y0=Math.max(0,y-ov),y1=Math.min(h2,y+TH+ov),hh=y1-y0,buf=new Float32Array(w2*hh);
-  for(let j=0;j<hh;j++)if(y0+j<h)buf.set(im.subarray((y0+j)*w,(y0+j+1)*w),j*w2);
-  const out=tf.tidy(()=>net(tf.tensor4d(buf,[1,hh,w2,1]))),d=await out.data();out.dispose();
-  const ye=Math.min(h2,y+TH);for(let j=y/2;j<ye/2;j++)for(let i=0;i<ow;i++){const q=((j-y0/2)*ow+i)*N;for(let k=0;k<N;k++)P[k][j*ow+i]=d[q+k]}
-  y=ye;prog&&prog(y/h2);await tick()}
+ const w2=Math.ceil(w/16)*16,h2=Math.ceil(h/16)*16,ow=w2/2,oh=h2/2,N=NC+4,P=Array.from({length:N},()=>new Float32Array(ow*oh)),T=512,ov=48,co=T-2*ov; // 조각 크기를 고정해야 그래픽 메모리가 늘지 않는다
+ const nx=Math.max(1,Math.ceil((w2-2*ov)/co)),ny=Math.max(1,Math.ceil((h2-2*ov)/co)),buf=new Float32Array(T*T);let k=0;
+ for(let b=0;b<ny;b++)for(let a=0;a<nx;a++){const x0=a*co,y0=b*co;buf.fill(0);for(let j=0;j<T&&y0+j<h;j++)if(x0<w)buf.set(im.subarray((y0+j)*w+x0,(y0+j)*w+Math.min(w,x0+T)),j*T);
+  const out=tf.tidy(()=>net(tf.tensor4d(buf,[1,T,T,1]))),d=await out.data();out.dispose();
+  const xa=(a?ov:0)/2,xb=Math.min((a==nx-1?T:T-ov)/2,ow-x0/2),ya=(b?ov:0)/2,yb=Math.min((b==ny-1?T:T-ov)/2,oh-y0/2);
+  for(let j=ya;j<yb;j++)for(let i=xa;i<xb;i++){const q=(j*T/2+i)*N,o=(j+y0/2)*ow+i+x0/2;for(let k=0;k<N;k++)P[k][o]=d[q+k]}
+  prog&&prog(++k/(nx*ny));await tick()}
  return {P,w:ow,h:oh};
 }
 /* ---------- 그림 다듬기 ---------- */
@@ -112,9 +113,9 @@ async function page(gray,w0,h0,prog){
  const im=resample(o0,w0,h0,D/sp0,skew(o0,w0,h0,sp0)),{o,w,h}=im;await tick();
  if(w*h>16e6)return {err:'big'};
  const S=staves(o,w,h);if(!S.length)return {err:'none'};
- const N=await infer(o,w,h,prog),{P}=N,ow=N.w,oh=N.h,stem=P[NC],beam=P[NC+1],slur=P[NC+2],bar=P[NC+3];
- const at=(p,x,y)=>{const i=Math.round((x-.5)/2),j=Math.round((y-.5)/2);return i<0||j<0||i>=ow||j>=oh?0:p[j*ow+i]};
- const I=(x,y)=>{x=Math.round(x);y=Math.round(y);return x<0||y<0||x>=w||y>=h?0:o[y*w+x]};
+ const N=await infer(o,w,h,prog),{P}=N,ow=N.w,oh=N.h,b8=a=>{const r=new Uint8Array(a.length);for(let i=0;i<r.length;i++)r[i]=a[i]*255;return r},stem=b8(P[NC]),beam=b8(P[NC+1]),slur=b8(P[NC+2]),bar=b8(P[NC+3]),oi=b8(o);
+ const at=(p,x,y)=>{const i=Math.round((x-.5)/2),j=Math.round((y-.5)/2);return i<0||j<0||i>=ow||j>=oh?0:p[j*ow+i]/255};
+ const I=(x,y)=>{x=Math.round(x);y=Math.round(y);return x<0||y<0||x>=w||y>=h?0:oi[y*w+x]/255};
  const pk=peaks(N,{0:.4,1:.35,2:.35,15:.35,16:.35});
  S.forEach((s,i)=>{s.i=i;s.sym=[];s.pos=(x,y)=>(s.Y(x)-y)/(s.sp/2)});
  // 마디선
@@ -202,7 +203,7 @@ function solve(ev,L){
 }
 /* ---------- 여러 장 합치기 ---------- */
 async function read(pages,prog){
- const G=[];for(let i=0;i<pages.length;i++){const p=pages[i],r=await page(p.g,p.w,p.h,q=>prog&&prog((i+q)/pages.length));r.i=i;G.push(r)}
+ const G=[];for(let i=0;i<pages.length;i++){const p=pages[i];if(!p.omr){prog&&prog(i/pages.length,i);p.omr=await page(p.g,p.w,p.h,q=>prog&&prog((i+q)/pages.length,i));p.g=null}const r=p.omr;r.i=i;if(r.S)for(const s of r.S)for(const q of s.sym)q.key=q.used=q.ac=q.st=undefined;G.push(r)}
  const ok=G.filter(g=>g.S);if(!ok.length)throw Object.assign(Error('no'),{code:G[0]?.err||'none'});
  const M=[];let lastClef=[],keys=[],ts=null;const SY=ok.flatMap(g=>g.sys.map(s=>({g,s})));
  // 조표
