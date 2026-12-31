@@ -86,7 +86,7 @@ LH: 도3 솔3 파3 (라3 도4)"></textarea><div class="row"><button type="submit
 <h2 style="margin-top:36px">악기 고르기</h2>
 <p>악기를 바꾸거나 끄고, 세기를 조절하세요. 장르마다 따로 기억해요.</p>
 <ul id="mix"></ul>
-<form id="addf"><h3>악기 추가</h3><div class="ag"><label>악기<select id="ai"></select></label><label>맡을 부분<select id="ar"><option value="mel">멜로디</option><option value="low">낮은 멜로디</option><option value="pad">긴 화음</option><option value="arp">펼친 화음</option><option value="beat">박자 화음</option><option value="bass">베이스</option></select></label></div>
+<form id="addf"><h3>악기 추가 <span id="ac"></span></h3><div class="ag"><label>악기<select id="ai"></select></label><label>맡을 부분<select id="ar"><option value="mel">멜로디</option><option value="low">낮은 멜로디</option><option value="pad">긴 화음</option><option value="arp">펼친 화음</option><option value="beat">박자 화음</option><option value="bass">베이스</option></select></label></div>
 <div class="row"><button type="submit" class="dk">추가하기</button><button type="button" id="adr">드럼 추가</button><button type="button" id="mr">악기 처음대로</button></div></form>
 <h2 style="margin-top:36px">빠르기와 음높이</h2>
 <div class="ctl">
@@ -101,7 +101,7 @@ LH: 도3 솔3 파3 (라3 도4)"></textarea><div class="row"><button type="submit
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치">
 <div class="row"><button id="play" disabled>듣기</button><button id="mp3" disabled>MP3</button><button id="wav" disabled>WAV</button><button id="mid" disabled>MIDI</button></div>
 </div>
-<script src="arrange.js?v=4"></script><script src="synth.js?v=4"></script><script src="parse.js?v=4"></script><script src="omr.js?v=4"></script>
+<script src="arrange.js?v=5"></script><script src="synth.js?v=5"></script><script src="parse.js?v=5"></script><script src="omr.js?v=5"></script>
 <script>
 {
 const $=i=>document.getElementById(i),mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
@@ -136,8 +136,8 @@ function mixer(){const L=$('mix');L.textContent='';if(!out)return;const m=mx(),d
   if(!nm)s.onchange=()=>{set('inst',s.value);c.setAttribute('aria-label',name()+' 켜기');remix();preview(s.value)};
   const e=document.createElement('span');e.className='rl';if(r.add){const b=document.createElement('button');b.className='x';b.textContent='빼기';b.setAttribute('aria-label',name()+' 빼기');b.onclick=()=>{m.add=m.add.filter(x=>x!=r.add);delete m.ov[r.key];remix();mixer()};e.append(r.role+' ',b)}else e.textContent=r.role;
   const v=document.createElement('label');v.className='v';const q=document.createElement('input'),u=document.createElement('output'),t=document.createElement('span');t.textContent='세기';q.type='range';q.min=0;q.max=200;q.step=5;q.value=Math.round((o.vol??1)*100);u.textContent=q.value+'%';q.setAttribute('aria-label',name()+' 세기');q.oninput=()=>{u.textContent=q.value+'%';set('vol',q.value/100);remix(400)};v.append(t,q,u);li.append(c,s,e,v);L.append(li)}
- $('adr').hidden=out.hasDrums}
-const addI=x=>{const m=mx();if(m.add.length>=8)return st('악기는 8개까지 추가할 수 있어요');x.id=1+Math.max(0,...m.add.map(y=>y.id));m.add.push(x);remix();mixer();if(x.inst)preview(x.inst);const l=$('mix').lastElementChild;l&&l.scrollIntoView({block:'center',behavior:'smooth'})};
+ $('adr').hidden=out.hasDrums;$('ac').textContent=`${m.add.length}/20`}
+const addI=x=>{const m=mx();if(m.add.length>=20)return st('악기는 20개까지 추가할 수 있어요');x.id=1+Math.max(0,...m.add.map(y=>y.id));m.add.push(x);remix();mixer();if(x.inst)preview(x.inst);const l=$('mix').lastElementChild;l&&l.scrollIntoView({block:'center',behavior:'smooth'})};
 $('addf').onsubmit=e=>{e.preventDefault();if(S)addI({inst:$('ai').value,role:$('ar').value})};$('adr').onclick=()=>S&&addI({role:'drum'});$('mr').onclick=()=>{MIX[style]={};remix();mixer()};
 function dirty(play){const was=on||play&&S;rev++;stop();if(pvs)try{pvs.stop()}catch{}pos=0;buf=null;if(S){A=ARR.analyze(S);out=ARR.make(S,A,style,opts());mixer()}ui();mark();if(was&&S){want=true;wake();make()}else st(S?gname()+' 편곡 준비됨':'')}
 let timer=0;const soon=()=>{clearTimeout(timer);const w=on||want;rev++;stop();buf=null;ui();timer=setTimeout(()=>dirty(w),350)};
