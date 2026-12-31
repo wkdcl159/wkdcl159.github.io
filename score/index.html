@@ -42,10 +42,10 @@ body.over .hero{outline:5px dashed var(--dk);outline-offset:-10px}
 #gen [aria-pressed=true]::after{content:"";position:absolute;right:12px;top:12px;width:12px;height:12px;border-radius:50%;background:currentColor}
 #mix{list-style:none;margin:12px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:8px}
 #mix li{background:var(--soft);border-radius:8px;padding:10px 12px;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:4px 8px;align-items:center}#mix li.off select,#mix li.off b,#mix li.off .v{opacity:.45}
-#mix input[type=checkbox]{width:26px;height:26px;margin:9px;accent-color:var(--red)}#mix .rl{font-size:15px;color:var(--dim);white-space:nowrap}#mix .v{grid-column:1/-1;display:grid;grid-template-columns:44px minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:15px}#mix .v span{text-align:center}#mix output{text-align:right;font-variant-numeric:tabular-nums}
+#mix input[type=checkbox]{width:26px;height:26px;margin:9px;accent-color:var(--red)}#mix .rl{font-size:15px;color:var(--dim);white-space:nowrap}#mix .v{grid-column:1/-1;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;align-items:center;font-size:15px}#mix .v span{text-align:center}.nb{white-space:nowrap;font-weight:600}.nb input{width:68px;min-height:44px;border:0;border-radius:6px;background:var(--bg);color:var(--ink);font-family:inherit;font-size:16px;font-weight:600;text-align:center;margin-right:3px;-moz-appearance:textfield}.nb input::-webkit-inner-spin-button{display:none}.nl{display:flex;justify-content:space-between;align-items:center}.nl .nb input{background:var(--soft)}
 #mix .x{min-height:44px;padding:4px 12px;background:var(--bg)}select{font-family:inherit;font-size:16px;font-weight:600;color:var(--ink);background:var(--bg);border:0;border-radius:6px;min-height:44px;padding:4px 8px;width:100%}
 h3{font-size:18px;margin:0 0 8px}#addf{margin-top:12px;background:var(--soft);border-radius:8px;padding:14px 12px}#addf .ag{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:12px;max-width:560px}#addf label{font-size:15px;font-weight:600}#addf button{background:var(--bg)}#addf .dk{background:var(--ink);color:var(--bg)}
-.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px 32px;margin-top:22px}.ctl label{font-weight:600}.ctl output{float:right}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:14px 32px;margin-top:22px}.ctl label{font-weight:600}
 input[type=range]{width:100%;height:36px;accent-color:var(--ink);margin:0}
 .bar{position:fixed;inset:auto 0 0;background:var(--dk);color:#fff;padding:10px max(16px,calc((100vw - 1040px)/2)) calc(12px + env(safe-area-inset-bottom));z-index:5}
 .bar .t{display:flex;justify-content:space-between;gap:12px;margin:0;font-size:15px}.bar .t span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -90,8 +90,8 @@ LH: 도3 솔3 파3 (라3 도4)"></textarea><div class="row"><button type="submit
 <div class="row"><button type="submit" class="dk">추가하기</button><button type="button" id="adr">드럼 추가</button><button type="button" id="mr">악기 처음대로</button></div></form>
 <h2 style="margin-top:36px">빠르기와 음높이</h2>
 <div class="ctl">
-<div><label for="bpm">빠르기 <output id="bpmO"></output></label><input id="bpm" type="range" min="50" max="220"></div>
-<div><label for="tp">조옮김 <output id="tpO"></output></label><input id="tp" type="range" min="-6" max="6" value="0"></div>
+<div><div class="nl"><label for="bpm">빠르기</label><span class="nb"><input id="bpmO" type="number" inputmode="numeric" min="50" max="220" aria-label="빠르기 숫자"> BPM</span></div><input id="bpm" type="range" min="50" max="220"></div>
+<div><div class="nl"><label for="tp">조옮김</label><span class="nb"><input id="tpO" type="number" min="-6" max="6" aria-label="조옮김 반음 수"> 반음</span></div><input id="tp" type="range" min="-6" max="6" value="0"></div>
 </div>
 <div class="row" style="margin-top:14px"><button id="again">다른 느낌으로 다시 편곡</button></div>
 <p class="hint">악보는 이 기기 안에서만 읽고 어디에도 올라가지 않아요. 악기를 많이 켜면 만드는 시간이 길어져요. 아이폰에서 소리가 안 나면 무음 모드를 꺼 주세요. 악기 소리는 FluidR3 GM (<a href="https://github.com/gleitz/midi-js-soundfonts">midi-js-soundfonts</a>, <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>)이에요.</p>
@@ -114,7 +114,7 @@ function script(u){return new Promise((y,n)=>{const s=document.createElement('sc
 for(const [k,n,d,c,t] of GEN){const b=document.createElement('button');b.style.setProperty('--c',c);if(t)b.style.setProperty('--t',t);b.dataset.k=k;b.innerHTML=`<span class="gn">${n}<small>${d}</small></span>`;b.onclick=()=>{style=k;tempo();dirty(true)};$('gen').append(b)}
 const gname=()=>GEN.find(g=>g[0]==style)[1];
 function tempo(){bpm=Math.max(50,Math.min(220,Math.round(ARR.STY[style].bpm(base))));$('bpm').value=bpm}
-function ui(){for(const b of $('gen').children)b.setAttribute('aria-pressed',b.dataset.k==style);$('bpmO').textContent=bpm;$('tpO').textContent=tp?`${Math.abs(tp)}반음 ${tp>0?'위':'아래'}`:'그대로';
+function ui(){for(const b of $('gen').children)b.setAttribute('aria-pressed',b.dataset.k==style);for(const [k,v] of [['bpmO',bpm],['tpO',tp]])if(document.activeElement!=$(k))$(k).value=v;
  $('play').disabled=!S;$('play').textContent=on?'멈추기':busy&&want?'만드는 중':'듣기';for(const k of ['mp3','wav','mid'])$(k).disabled=!S||busy;time()}
 const total=()=>buf?buf.duration:out?out.beats*60/bpm:0,now=()=>on?Math.min(total(),pos+ctx.currentTime-t0):pos;
 function time(){$('tm').textContent=mmss(now())+' / '+mmss(total());$('seek').value=total()?now()/total()*1000:0}
@@ -135,18 +135,21 @@ function mixer(){const L=$('mix');L.textContent='';if(!out)return;const m=mx(),d
   const name=()=>nm||s.selectedOptions[0].textContent;c.setAttribute('aria-label',name()+' 켜기');c.onchange=()=>{set('off',!c.checked);li.classList.toggle('off',!c.checked);remix()};
   if(!nm)s.onchange=()=>{set('inst',s.value);c.setAttribute('aria-label',name()+' 켜기');remix();preview(s.value)};
   const e=document.createElement('span');e.className='rl';if(r.add){const b=document.createElement('button');b.className='x';b.textContent='빼기';b.setAttribute('aria-label',name()+' 빼기');b.onclick=()=>{m.add=m.add.filter(x=>x!=r.add);delete m.ov[r.key];remix();mixer()};e.append(r.role+' ',b)}else e.textContent=r.role;
-  const v=document.createElement('label');v.className='v';const q=document.createElement('input'),u=document.createElement('output'),t=document.createElement('span');t.textContent='세기';q.type='range';q.min=0;q.max=200;q.step=5;q.value=Math.round((o.vol??1)*100);u.textContent=q.value+'%';q.setAttribute('aria-label',name()+' 세기');q.oninput=()=>{u.textContent=q.value+'%';set('vol',q.value/100);remix(400)};v.append(t,q,u);li.append(c,s,e,v);L.append(li)}
+  const v=document.createElement('div');v.className='v';const q=document.createElement('input'),u=document.createElement('input'),t=document.createElement('span'),w=document.createElement('span');t.textContent='세기';q.type='range';q.min=0;q.max=200;q.step=1;q.value=Math.round((o.vol??1)*100);u.type='number';u.inputMode='numeric';u.min=0;u.max=200;u.value=q.value;u.setAttribute('aria-label',name()+' 세기 숫자');w.className='nb';w.append(u,'%');const sv=x=>{if(Math.round((m.ov[r.key]?.vol??1)*100)!=x){set('vol',x/100);remix(400)}};num(u,q,sv);q.setAttribute('aria-label',name()+' 세기');q.oninput=()=>{u.value=q.value;sv(+q.value)};v.append(t,q,w);li.append(c,s,e,v);L.append(li)}
  $('adr').hidden=out.hasDrums;$('ac').textContent=`${m.add.length}/20`}
 const addI=x=>{const m=mx();if(m.add.length>=20)return st('악기는 20개까지 추가할 수 있어요');x.id=1+Math.max(0,...m.add.map(y=>y.id));m.add.push(x);remix();mixer();if(x.inst)preview(x.inst);const l=$('mix').lastElementChild;l&&l.scrollIntoView({block:'center',behavior:'smooth'})};
 $('addf').onsubmit=e=>{e.preventDefault();if(S)addI({inst:$('ai').value,role:$('ar').value})};$('adr').onclick=()=>S&&addI({role:'drum'});$('mr').onclick=()=>{MIX[style]={};remix();mixer()};
 function dirty(play){const was=on||play&&S;rev++;stop();if(pvs)try{pvs.stop()}catch{}pos=0;buf=null;if(S){A=ARR.analyze(S);out=ARR.make(S,A,style,opts());mixer()}ui();mark();if(was&&S){want=true;wake();make()}else st(S?gname()+' 편곡 준비됨':'')}
-let timer=0;const soon=()=>{clearTimeout(timer);const w=on||want;rev++;stop();buf=null;ui();timer=setTimeout(()=>dirty(w),350)};
+let timer=0;const soon=()=>{clearTimeout(timer);if(on)want=true;rev++;stop();buf=null;ui();timer=setTimeout(()=>dirty(want),350)};
 const cap=o=>{const m=600*bpm/60;if(o.beats>m){o.cut=1;o.beats=m;for(const k of o.tracks){k.notes=k.notes.filter(n=>n.t<m-.5);for(const n of k.notes)n.d=Math.min(n.d,m-n.t)}o.drums=o.drums.filter(h=>h.t<m-.5)}return o};
 async function make(at=0){if(busy)return;busy=true;ui();let ok=false;try{while(!fresh()){const r=rev;st(gname()+' 만드는 중');await tick();const o=cap(ARR.make(S,A,style,opts())),b=await SYN.render(o,bpm,tp,p=>st(p<1?`악기 준비 중 ${Math.round(p*100)}%`:`${gname()} 만드는 중 ${Math.round((p-1)*100)}%`));if(r==rev){out=o;buf=b;brev=r}}ok=true;st(gname()+' 편곡'+(out.cut?' (앞 10분만)':''))}catch(e){console.error(e);st(e.message&&/[가-힣]/.test(e.message)?e.message:'소리를 만들지 못했어요. 다시 눌러 주세요')}finally{busy=false}
  if(ok&&want){want=false;start(at)}else if(ok&&on)start(Math.min(now(),total()-.05));want=false;ui();return ok}
 $('play').onclick=()=>{wake();if(on){stop();ui();return}if(fresh())start(pos>=total()-.1?0:pos);else{want=true;make(buf&&pos<total()-.1?pos:0)}};
 $('seek').oninput=e=>{if(!buf){e.target.value=0;return}const t=e.target.value/1000*total();if(on)start(Math.min(t,total()-.05));else{pos=t;time();mark()}};
 $('bpm').oninput=e=>{bpm=+e.target.value;soon()};$('tp').oninput=e=>{tp=+e.target.value;soon()};
+// 숫자 칸: 치는 동안 범위 안이면 바로, 다 치면 범위에 맞춰 적용
+function num(b,r,f){const lo=+r.min,hi=+r.max;b.onfocus=()=>b.select();b.oninput=()=>{const v=Math.round(+b.value);if(b.value!==''&&v>=lo&&v<=hi){r.value=v;f(v)}};b.onchange=()=>{const v=b.value===''?+r.value:Math.max(lo,Math.min(hi,Math.round(+b.value)||0));b.value=v;if(v!=+r.value||v!=b._v){r.value=v;f(v)}b._v=v};b.onkeydown=e=>{if(e.key=='Enter'){e.preventDefault();b.blur()}}}
+num($('bpmO'),$('bpm'),v=>{if(v!=bpm){bpm=v;soon()}});num($('tpO'),$('tp'),v=>{if(v!=tp){tp=v;soon()}});
 $('again').onclick=()=>{seed=seed*31+11&0xffff;dirty(true)};
 function save(b,x){const a=document.createElement('a'),n=(name||'악보').replace(/[\\/:*?"<>|]/g,' ').trim();a.href=URL.createObjectURL(b);a.download=`${n} ${gname()}.${x}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
 async function exp(k){if(k=='mid')return save(SYN.midi(ARR.make(S,A,style,opts()),bpm,tp),'mid');if(!fresh()&&!await make())return;busy=true;ui();try{if(k=='wav')save(SYN.wav(buf),'wav');else save(await SYN.mp3(buf,p=>st(`MP3 만드는 중 ${Math.round(p*100)}%`)),'mp3');st('저장했어요')}catch(e){st(e.message||'저장하지 못했어요')}busy=false;ui();if(on&&!fresh())make()}
