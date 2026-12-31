@@ -47,7 +47,7 @@ const STY={
  lofi:{name:'로파이',bpm:b=>Math.max(66,Math.min(86,b*.8)),swing:.57,rev:.14},chip:{name:'8비트',bpm:b=>Math.max(110,b*1.1),swing:.5,rev:0},box:{name:'오르골',bpm:b=>b*.85,swing:.5,rev:.3},raw:{name:'원본',bpm:b=>b,swing:.5,rev:.14}};
 /* ---------- 장르 ---------- */
 function make(S,A,style,opt={}){
- const R=rng(opt.seed||7),T={},drums=[],tr=(i,g=1,pan=0,rev=1)=>T[i+pan]||(T[i+pan]={inst:i,gain:g,pan,rev,notes:[]});
+ const R=rng(opt.seed||7),T={},drums=[],tr=(i,g=1,pan=0,rev=1)=>T[i+pan]||(T[i+pan]={key:i+pan,inst:i,gain:g,pan,rev,role:/bass|^tri$/.test(i)?'베이스':i=='timpani'?'리듬':'반주',notes:[]});
  const add=(k,t,d,p,v)=>{if(d>0&&p>10)k.notes.push({t:Math.max(0,t),d,p,v:Math.max(.08,Math.min(1,v))})},dr=(k,t,v)=>drums.push({k,t,v});
  const {K,ch}=A,mel=phrase(A.mel),end=S.beats,ms=S.measures,nb=ms.length;
  const chAt=t=>{let l=0,h=ch.length-1;while(l<h){const m=l+h+1>>1;if(ch[m].t<=t+E)l=m;else h=m-1}return ch[l]};
@@ -57,10 +57,10 @@ function make(S,A,style,opt={}){
  const last=ch[ch.length-1],fr=last?rich(last,K,style):null;
  const steps=(m,pat,f)=>{const n=Math.round(m.len*4);for(let i=0;i<n;i++){const v=pat[i%pat.length];if(v)f(m.t+i/4,v,i)}};
  const segs=f=>ch.forEach((c,i)=>f(c,rich(c,K,style),ch[i+1],i));
- const lead=(inst,g,lo,hi,sel=()=>true,o={})=>{const k=tr(inst,g,o.pan||0,o.rev??1),sh=(o.sh??fit(mel,lo,hi))+(o.oct||0)*12;for(const n of mel)if(sel(n))add(k,n.t+(n.dt||0),(n.d-(n.dt||0))*(o.leg||.95),clamp(n.p+sh,lo,hi),n.v*(o.v||1));return k};
+ const lead=(inst,g,lo,hi,sel=()=>true,o={})=>{const k=tr(inst,g,o.pan||0,o.rev??1);k.role='멜로디';const sh=(o.sh??fit(mel,lo,hi))+(o.oct||0)*12;for(const n of mel)if(sel(n))add(k,n.t+(n.dt||0),(n.d-(n.dt||0))*(o.leg||.95),clamp(n.p+sh,lo,hi),n.v*(o.v||1));return k};
  const under=(n,c)=>{const pcs=[c.root,c.root+c.third,c.root+c.five].map(x=>mod(x,12));for(let p=n.p-3;p>n.p-10;p--)if(pcs.includes(mod(p,12)))return p;return n.p-12};
  let pv=null;
- if(style=='raw'){const k=tr('acoustic_grand_piano',1);for(const n of S.notes)add(k,n.t,n.d,n.p,n.s==0?.72:.58)}
+ if(style=='raw'){const k=tr('acoustic_grand_piano',1),l=tr('acoustic_grand_piano',1,.01);k.role='오른손';l.role='왼손';for(const n of S.notes)add(n.s==0?k:l,n.t,n.d,n.p,n.s==0?.72:.58)}
 
  if(style=='jazz'){
   mel.forEach((n,i)=>{const a=mel[i-1];if(n.d>=1&&Math.abs(n.t%1)<E&&n.t>1&&R()<.38&&(!a||a.d>=1&&a.t+a.d>n.t-.6)){n.dt=-.5;if(a&&a.t+a.d>n.t-.5)a.d=n.t-.5-a.t}});
@@ -137,14 +137,25 @@ function make(S,A,style,opt={}){
   const k=tr('music_box',1),g=tr('glockenspiel',.22,.3),sh=fit(mel,72,98);for(const n of mel){const p=clamp(n.p+sh,68,103);add(k,n.t,Math.max(n.d,1.5),p,n.v);if(secAt(n.t)%2==1)add(g,n.t,1,p,n.v*.6)}
   segs((c,q)=>{const P=[0,q.five,12,12+q.third],n=Math.round(c.len*2);for(let i=0;i<n;i++)add(k,c.t+i/2,1.6,put(c.r,60)+P[i%4],i?.32:.42)});
  }
+ for(const k of Object.values(T)){if(style=='chip'&&k.role=='반주')k.role=k.inst=='sq25'?'멜로디':k.inst=='sq50'?'멜로디 화음':'반주';if(style=='piano'||style=='box')k.role=k.inst=='glockenspiel'?'멜로디':'연주';if(Math.abs(k.pan)==.8)k.role=k.pan<0?'왼쪽 반주':'오른쪽 반주';if(k.key=='distortion_guitar0.01')k.role='낮은 멜로디'}
+ // 직접 추가한 악기
+ const mix=opt.mix||{},RG=opt.range||{},rg=i=>RG[i]||[36,96];
+ for(const x of mix.add||[]){if(x.role=='drum'){each((m,mi,k,f)=>{const n=Math.round(m.len*2);for(let i=0;i<n;i++){const t=m.t+i/2;dr('hat',t,i%2?.35:.5);if(k==6?i%6==0:k==3?i==0:i%4==0)dr('kick',t,.85);if(k==6?i%6==3:k==3?i==2||i==4:i%4==2)dr('snare',t,k==3?.4:.7)}if(isS(mi))dr('crash',m.t,.5);if(f)dr('snare',m.t+m.len-.25,.55)});continue}
+  const [lo,hi]=rg(x.inst),k=T['add'+x.id]={key:'add'+x.id,inst:x.inst,gain:.75,pan:x.role=='bass'||x.role=='mel'?0:(x.id%2?-.3:.3),rev:1,role:{mel:'멜로디',low:'낮은 멜로디',pad:'긴 화음',arp:'펼친 화음',beat:'박자 화음',bass:'베이스'}[x.role],add:x,notes:[]};let v=null;
+  if(x.role=='mel'||x.role=='low'){const sh=fit(mel,x.role=='low'?lo:Math.max(lo,55),x.role=='low'?Math.min(hi,72):hi);for(const n of mel)add(k,n.t+(n.dt||0),(n.d-(n.dt||0))*.97,clamp(n.p+sh,lo,Math.max(hi,lo+11)),n.v*.95)}
+  else if(x.role=='bass')segs(c=>{for(let t=0;t<c.len-.05;t+=2)add(k,c.t+t,Math.min(2,c.len-t)*.92,put(c.r,Math.max(28,Math.min(lo,60))),.8)});
+  else{const a=Math.max(lo,Math.min(55,hi-19)),b=Math.min(hi+3,a+19);segs((c,q)=>{v=near([0,q.third,q.five].map(y=>y+c.r),a,b,v);if(!v.length)return;if(x.role=='pad')v.forEach(p=>add(k,c.t,c.len*1.01,p,.55));else if(x.role=='beat')for(let t=0;t<c.len-.05;t++)v.forEach(p=>add(k,c.t+t,.4,p,t%2?.62:.5));else{const o=[...v,v[1]??v[0]];for(let i=0;i<c.len*2-.1;i++)add(k,c.t+i/2,.6,o[i%o.length],i?.5:.6)}})}}
  // 끝맺음
  let total=end;
  if(style!='raw'&&last){const t=end,L=4,r=put(K.r,36),mi3=K.minor?3:4,F={jazz:[['acoustic_grand_piano',-.25,[mi3+24,33,26,31]],['acoustic_bass',0,[0]]],funk:[['clavinet',-.4,[mi3+24,34]],['slap_bass_1',0,[0]],['brass_section',.15,[24,24+mi3,31]]],punk:[['distortion_guitar',-.8,[0,7,12]],['distortion_guitar',.8,[0,7,12]],['electric_bass_pick',0,[-12]]],piano:[['acoustic_grand_piano',0,[-0,12,19,24+mi3,31,36]]],orch:[['string_ensemble_1',.12,[12,19,24,24+mi3,31]],['french_horn',.3,[12,19,12+mi3]],['contrabass',.45,[-0]],['violin',-.35,[36]],['timpani',.1,[put(K.r,40)-r]]],bossa:[['acoustic_guitar_nylon',-.2,[12,19,24+mi3,26]],['acoustic_bass',.05,[0]],['flute',0,[36]]],lofi:[['electric_piano_1',-.15,[12,19,24+mi3,26]],['electric_bass_finger',0,[0]]],chip:[['sq25',0,[36]],['sq12',-.3,[24+mi3]],['tri',0,[0]]],box:[['music_box',0,[24,31,36+mi3,48]]]}[style];
-  for(const [i,pan,ps] of F||[]){const k=T[i+pan]||(T[i+pan]={inst:i,gain:.6,pan,rev:1,notes:[]});ps.forEach((x,j)=>add(k,t+(['piano','box','bossa','lofi'].includes(style)?j*.07:0),L*.85,r+x,.62))}
-  if(!['piano','box'].includes(style)){if(style=='chip')dr('ckick',t,.8);else{dr('kick',t,.7);dr(style=='bossa'||style=='lofi'?'ride':'crash',t,.5)}}total=end+L}
+  for(const [i,pan,ps] of F||[]){const k=T[i+pan]||(T[i+pan]={key:i+pan,inst:i,gain:.6,pan,rev:1,role:'마무리',notes:[]});ps.forEach((x,j)=>add(k,t+(['piano','box','bossa','lofi'].includes(style)?j*.07:0),L*.85,r+x,.62))}
+  if(!['piano','box'].includes(style)){if(style=='chip')dr('ckick',t,.8);else{dr('kick',t,.7);dr(style=='bossa'||style=='lofi'?'ride':'crash',t,.5)}}for(const x of mix.add||[]){const k=T['add'+x.id];if(k)add(k,t,L*.8,clamp(r+(x.role=='bass'?0:24),...rg(x.inst)),.6)}total=end+L}
  const sw=STY[style].swing,w=t=>{if(sw==.5)return t;const b=Math.floor(t+1e-6),f=t-b;if(Math.abs(f-1/3)<.02||Math.abs(f-2/3)<.02)return t;return b+(f<=.5?f*2*sw:sw+(f-.5)*2*(1-sw))};
  const tracks=Object.values(T).filter(k=>k.notes.length);if(sw!=.5&&S.measures.every(m=>kind(m)!=6)){for(const k of tracks)for(const n of k.notes){const a=w(n.t),b=w(n.t+n.d);n.t=a;n.d=Math.max(.05,b-a)}for(const d of drums)d.t=w(d.t)}
- return {style,tracks,drums:drums.filter(d=>d.v>0),beats:total,rev:STY[style].rev};
+ // 악기 바꾸기, 끄기, 세기
+ const ov=mix.ov||{},D=ov.drums||{},rows=tracks.map(k=>({key:k.key,base:k.inst,role:k.role,add:k.add}));
+ for(const k of tracks){const o=ov[k.key]||{};k.vol=o.vol??1;k.off=!!o.off;k.gain*=k.vol;if(o.inst&&o.inst!=k.inst){k.inst=o.inst;const [lo,hi]=rg(o.inst),sh=fit(k.notes,lo,hi);for(const n of k.notes)n.p=clamp(n.p+sh,lo,Math.max(hi,lo+11))}}
+ return {style,rows,hasDrums:drums.length>0,tracks:tracks.filter(k=>!k.off&&k.vol>0),drums:D.off?[]:drums.filter(d=>d.v>0),drumVol:D.vol??1,beats:total,rev:STY[style].rev};
 }
 return {analyze,make,STY};
 })();
