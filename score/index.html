@@ -22,7 +22,7 @@ button:disabled{opacity:.45;cursor:default}
 .hero::before{content:"";position:absolute;z-index:-1;inset:auto 0 20px;height:46px;background:repeating-linear-gradient(var(--dk) 0 2px,transparent 2px 11px);opacity:.8}
 .hero p{max-width:34em}.hero .row{margin-top:18px}
 .btn{position:relative;background:var(--dk);color:#fff;padding:12px 22px;min-height:54px;font-size:18px}#tray{display:flex;gap:10px;overflow-x:auto;padding:4px 2px 10px;margin-top:12px}.th{flex:none;width:136px;background:var(--soft);border-radius:8px;padding:8px}.th>button:first-child{display:block;width:100%;padding:0;height:120px;min-height:0;background:#fff;overflow:hidden;border-radius:4px}.th img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}.th p{margin:6px 0;font-size:15px;font-weight:600}.th .row{gap:4px;flex-wrap:nowrap}.th .row button{flex:1;min-width:0;padding:0;min-height:44px;background:var(--bg)}.th svg{width:18px;height:18px;stroke:currentColor;stroke-width:2.4;fill:none;stroke-linecap:round;stroke-linejoin:round}
-.btn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
+.b2{background:#fff;color:var(--dk);font-size:16px;padding:8px 16px}.btn input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;font-size:0}
 .hero button{background:#fff;color:var(--dk);min-height:54px}
 #tx{margin-top:16px;max-width:680px}#tx label{font-weight:600}#tt{display:block;width:100%;margin:6px 0 10px;border:0;border-radius:8px;padding:12px;font:16px/1.5 "IBM Plex Sans KR",sans-serif;background:#fff;color:var(--dk);resize:vertical}#tt::placeholder{color:#5b6d66}.hero .dark{background:var(--dk);color:#fff}
 .pr{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.pr button{min-height:44px;padding:6px 14px}
@@ -59,7 +59,7 @@ a{color:inherit}
 <header class="band hero">
 <h1>악보 편곡기</h1>
 <p>악보나 계이름을 넣으면 음표를 읽어서 재즈, 펑크, 피아노, 오케스트라 같은 다른 장르로 다시 연주해요.</p>
-<div class="row"><label class="btn"><span id="addL">악보 넣기</span><input id="file" type="file" multiple accept="image/*,application/pdf,.pdf,.musicxml,.xml,.mxl,.mid,.midi,.txt,text/plain" aria-describedby="fmt"></label><button id="txb" aria-expanded="false" aria-controls="tx">계이름 넣기</button><button id="demo">예시 악보 쓰기</button><button id="clr" hidden>모두 비우기</button></div>
+<div class="row"><label class="btn"><span id="addL">악보 사진 여러 장 고르기</span><input id="pics" type="file" multiple accept="image/*" aria-describedby="fmt"></label><label class="btn b2"><span>PDF, 파일 고르기</span><input id="file" type="file" multiple accept="application/pdf,.pdf,.musicxml,.xml,.mxl,.mid,.midi,.txt,text/plain,.jpg,.jpeg,.png,.webp" aria-describedby="fmt"></label><button id="txb" aria-expanded="false" aria-controls="tx">계이름 넣기</button><button id="demo">예시 악보 쓰기</button><button id="clr" hidden>모두 비우기</button></div>
 <form id="tx" hidden><label for="tt">계이름을 붙여 넣으세요</label><textarea id="tt" rows="10" spellcheck="false" autocapitalize="off" placeholder="BPM 120
 
 [INTRO]
@@ -67,12 +67,13 @@ a{color:inherit}
 RH: 도4 미4 솔4 미4 파4 라4 도5 라4
 LH: 도3 솔3 파3 (라3 도4)"></textarea><div class="row"><button type="submit" class="dark">계이름 분석하기</button></div>
 <p>RH는 오른손, LH는 왼손이에요. 한 줄이 한 마디이고, 적은 개수만큼 박자를 똑같이 나눠요. 괄호 안은 동시에 치는 음, <b>-</b>는 앞 음 늘이기, <b>쉼</b>은 쉼표, <b>라4:2</b>는 두 칸 길이예요. RH, LH 없이 멜로디만 적어도 돼요.</p></form>
-<p id="fmt">사진, 화면 캡처, PDF, MusicXML, MIDI. 여러 장을 한꺼번에 고르거나 한 장씩 계속 더 넣어도 돼요.</p>
+<p id="fmt">사진첩에서 악보를 여러 장 골라 한 번에 넣으세요. 한 장만 골라지면 사진을 길게 눌러 보세요. PDF, MusicXML, MIDI도 여러 개 넣을 수 있어요.</p>
 <p id="msg" role="status"></p><div id="prog" hidden><i></i></div>
 </header>
 <section class="band" id="sheet">
 <h2>읽은 악보</h2>
 <p id="info"></p>
+<div class="row" id="ord" style="margin-top:12px" hidden><button id="srt">파일 이름순으로 정렬</button><button id="rvs">순서 뒤집기</button></div>
 <div id="tray" hidden aria-label="넣은 악보 목록"></div>
 <div id="view" tabindex="0" aria-label="읽은 악보"></div><canvas id="roll" role="img" aria-label="읽은 음표" hidden></canvas>
 <div class="pr" id="secs" hidden></div>
@@ -100,12 +101,12 @@ LH: 도3 솔3 파3 (라3 도4)"></textarea><div class="row"><button type="submit
 <input id="seek" type="range" min="0" max="1000" value="0" aria-label="재생 위치">
 <div class="row"><button id="play" disabled>듣기</button><button id="mp3" disabled>MP3</button><button id="wav" disabled>WAV</button><button id="mid" disabled>MIDI</button></div>
 </div>
-<script src="arrange.js?v=3"></script><script src="synth.js?v=3"></script><script src="parse.js?v=3"></script><script src="omr.js?v=3"></script>
+<script src="arrange.js?v=4"></script><script src="synth.js?v=4"></script><script src="parse.js?v=4"></script><script src="omr.js?v=4"></script>
 <script>
 {
 const $=i=>document.getElementById(i),mmss=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
 const GEN=[['jazz','재즈','색소폰, 워킹 베이스','#ffb52e'],['funk','펑크','Funk, 슬랩 베이스','#ff7ac0'],['punk','펑크 록','Punk, 전기 기타','#ff4f3a'],['piano','피아노','솔로 연주','#f3efe6'],['orch','오케스트라','현악, 관악, 팀파니','#6a3bff','#fff'],['bossa','보사노바','나일론 기타, 플루트','#a5e04a'],['lofi','로파이','전자 피아노, 느린 드럼','#b9a7e8'],['chip','8비트','게임기 소리','#2f7bff','#fff'],['box','오르골','뮤직 박스','#ffd9ea'],['raw','원본 그대로','읽은 대로 확인','#cfdcd6']];
-const MAX=30;let mine=[],S=null,A=null,style='jazz',seed=7,pages=[],name='',base=100,bpm=100,tp=0,out=null,buf=null,rev=0,busy=false,ctx=null,src=null,t0=0,pos=0,on=false,sel=null,job=0,want=false;
+const MAX=60;let mine=[],S=null,A=null,style='jazz',seed=7,pages=[],name='',base=100,bpm=100,tp=0,out=null,buf=null,rev=0,busy=false,ctx=null,src=null,t0=0,pos=0,on=false,sel=null,job=0,want=false;
 const say=t=>$('msg').textContent=t,st=t=>$('st').textContent=t;
 const tick=()=>new Promise(r=>setTimeout(r,20));
 function script(u){return new Promise((y,n)=>{const s=document.createElement('script');s.src=u;s.onload=y;s.onerror=()=>n(Error('인터넷 연결을 확인해 주세요'));document.head.append(s)})}
@@ -140,20 +141,21 @@ const addI=x=>{const m=mx();if(m.add.length>=8)return st('악기는 8개까지 �
 $('addf').onsubmit=e=>{e.preventDefault();if(S)addI({inst:$('ai').value,role:$('ar').value})};$('adr').onclick=()=>S&&addI({role:'drum'});$('mr').onclick=()=>{MIX[style]={};remix();mixer()};
 function dirty(play){const was=on||play&&S;rev++;stop();if(pvs)try{pvs.stop()}catch{}pos=0;buf=null;if(S){A=ARR.analyze(S);out=ARR.make(S,A,style,opts());mixer()}ui();mark();if(was&&S){want=true;wake();make()}else st(S?gname()+' 편곡 준비됨':'')}
 let timer=0;const soon=()=>{clearTimeout(timer);const w=on||want;rev++;stop();buf=null;ui();timer=setTimeout(()=>dirty(w),350)};
-async function make(at=0){if(busy)return;busy=true;ui();let ok=false;try{while(!fresh()){const r=rev;st(gname()+' 만드는 중');await tick();const o=ARR.make(S,A,style,opts()),b=await SYN.render(o,bpm,tp,p=>st(p<1?`악기 준비 중 ${Math.round(p*100)}%`:`${gname()} 만드는 중 ${Math.round((p-1)*100)}%`));if(r==rev){out=o;buf=b;brev=r}}ok=true;st(gname()+' 편곡')}catch(e){console.error(e);st(e.message&&/[가-힣]/.test(e.message)?e.message:'소리를 만들지 못했어요. 다시 눌러 주세요')}finally{busy=false}
+const cap=o=>{const m=600*bpm/60;if(o.beats>m){o.cut=1;o.beats=m;for(const k of o.tracks){k.notes=k.notes.filter(n=>n.t<m-.5);for(const n of k.notes)n.d=Math.min(n.d,m-n.t)}o.drums=o.drums.filter(h=>h.t<m-.5)}return o};
+async function make(at=0){if(busy)return;busy=true;ui();let ok=false;try{while(!fresh()){const r=rev;st(gname()+' 만드는 중');await tick();const o=cap(ARR.make(S,A,style,opts())),b=await SYN.render(o,bpm,tp,p=>st(p<1?`악기 준비 중 ${Math.round(p*100)}%`:`${gname()} 만드는 중 ${Math.round((p-1)*100)}%`));if(r==rev){out=o;buf=b;brev=r}}ok=true;st(gname()+' 편곡'+(out.cut?' (앞 10분만)':''))}catch(e){console.error(e);st(e.message&&/[가-힣]/.test(e.message)?e.message:'소리를 만들지 못했어요. 다시 눌러 주세요')}finally{busy=false}
  if(ok&&want){want=false;start(at)}else if(ok&&on)start(Math.min(now(),total()-.05));want=false;ui();return ok}
 $('play').onclick=()=>{wake();if(on){stop();ui();return}if(fresh())start(pos>=total()-.1?0:pos);else{want=true;make(buf&&pos<total()-.1?pos:0)}};
 $('seek').oninput=e=>{if(!buf){e.target.value=0;return}const t=e.target.value/1000*total();if(on)start(Math.min(t,total()-.05));else{pos=t;time();mark()}};
 $('bpm').oninput=e=>{bpm=+e.target.value;soon()};$('tp').oninput=e=>{tp=+e.target.value;soon()};
 $('again').onclick=()=>{seed=seed*31+11&0xffff;dirty(true)};
 function save(b,x){const a=document.createElement('a'),n=(name||'악보').replace(/[\\/:*?"<>|]/g,' ').trim();a.href=URL.createObjectURL(b);a.download=`${n} ${gname()}.${x}`;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
-async function exp(k){if(k=='mid')return save(SYN.midi(out,bpm,tp),'mid');if(!fresh()&&!await make())return;busy=true;ui();try{if(k=='wav')save(SYN.wav(buf),'wav');else save(await SYN.mp3(buf,p=>st(`MP3 만드는 중 ${Math.round(p*100)}%`)),'mp3');st('저장했어요')}catch(e){st(e.message||'저장하지 못했어요')}busy=false;ui();if(on&&!fresh())make()}
+async function exp(k){if(k=='mid')return save(SYN.midi(ARR.make(S,A,style,opts()),bpm,tp),'mid');if(!fresh()&&!await make())return;busy=true;ui();try{if(k=='wav')save(SYN.wav(buf),'wav');else save(await SYN.mp3(buf,p=>st(`MP3 만드는 중 ${Math.round(p*100)}%`)),'mp3');st('저장했어요')}catch(e){st(e.message||'저장하지 못했어요')}busy=false;ui();if(on&&!fresh())make()}
 for(const k of ['mp3','wav','mid'])$(k).onclick=()=>exp(k);
 /* 악보 보기 */
 const NM=['도','도#','레','미♭','미','파','파#','솔','솔#','라','시♭','시'],nn=p=>`${NM[p%12]} (${['C','C#','D','Eb','E','F','F#','G','G#','A','Bb','B'][p%12]}${Math.floor(p/12)-1})`;
 let lastM=-1;
 function show(){$('view').textContent='';$('view').hidden=!pages.length;$('roll').hidden=!!pages.length;sel=null;$('edit').hidden=true;
- pages.forEach((p,i)=>{const d=document.createElement('div');d.className='pg';const im=new Image();im.src=p.url;im.alt=`악보 ${i+1}쪽`;im.width=p.w;im.height=p.h;im.style.height='auto';const c=document.createElement('canvas'),k=Math.min(1,(pages.length>4?800:1400)/p.w);c.width=p.w*k;c.height=p.h*k;p.c=c;p.k=k;d.append(im,c);$('view').append(d);
+ pages.forEach((p,i)=>{const d=document.createElement('div');d.className='pg';const im=new Image();im.src=p.url;im.alt=`악보 ${i+1}쪽`;im.width=p.w;im.height=p.h;im.style.height='auto';const c=document.createElement('canvas'),k=Math.min(1,(pages.length>20?560:pages.length>4?800:1400)/p.w);c.width=p.w*k;c.height=p.h*k;p.c=c;p.k=k;d.append(im,c);$('view').append(d);
   c.onclick=e=>{const r=c.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*p.w,y=(e.clientY-r.top)/r.height*p.h,lim=22/r.width*p.w;let b=null,bv=1e9;for(const n of S.notes)if(n.page==i){const v=Math.hypot(n.x-x,n.y-y);if(v<bv){bv=v;b=n}}sel=b&&bv<Math.max(lim,b.r*2)?b:null;edit()}});
  const Q=S.sections||[];$('secs').hidden=!Q.length;$('secs').textContent='';for(const q of Q){const b=document.createElement('button');b.textContent=q.name;b.onclick=()=>{const t=S.measures[Math.min(q.m,S.measures.length-1)].t*60/bpm;if(on)start(t);else{pos=t;wake();if(fresh())start(t);else{want=true;make(t)}}};$('secs').append(b)}
  lastM=-2;mark()}
@@ -190,21 +192,23 @@ async function reread(fresh=[],pre=''){const j=++job;stop();want=false;ui();$('p
   say(pre+(s.errs?`${s.errs}쪽은 오선을 못 찾아서 뺐어요. 나머지는 읽었어요`:L.length>1?`${L.length}쪽을 이어서 읽었어요. 장르를 골라 들어보세요`:'다 읽었어요. 장르를 골라 들어보세요'));if(fresh.length)$('sheet').scrollIntoView({behavior:'smooth'})}
  catch(e){if(j!=job)return;if(!e.code&&fresh.some(p=>p.omr&&p.omr.S)&&L.some(p=>!p.omr)){console.error(e);mine=mine.filter(p=>p.omr);return reread([],'기기 메모리가 부족해서 일부 쪽만 읽었어요. 나머지는 나눠서 더 넣어 보세요. ')}mine=mine.filter(p=>!fresh.includes(p)&&!(p.omr&&p.omr.err));tray();throw e}finally{if(j==job)$('prog').hidden=true}}
 const IC={l:'<path d="M15 5l-7 7 7 7"/>',r:'<path d="M9 5l7 7-7 7"/>',x:'<path d="M6 6l12 12M18 6L6 18"/>'};
-function tray(){const t=$('tray'),x=t.scrollLeft;t.textContent='';const on=mine.length>0;t.hidden=mine.length<2&&!(mine[0]&&mine[0].omr&&mine[0].omr.err);$('addL').textContent=on?'악보 더 넣기':'악보 넣기';$('clr').hidden=!on;
+function tray(){const t=$('tray'),x=t.scrollLeft;t.textContent='';const on=mine.length>0;t.hidden=mine.length<2&&!(mine[0]&&mine[0].omr&&mine[0].omr.err);$('ord').hidden=mine.length<2;$('addL').textContent=on?'악보 사진 더 넣기':'악보 사진 여러 장 고르기';$('clr').hidden=!on;
  mine.forEach((p,i)=>{const d=document.createElement('div');d.className='th';const a=document.createElement('button'),im=new Image();im.src=p.th;im.alt=`${i+1}쪽으로 가기`;a.append(im);a.onclick=()=>{const e=p.c&&p.c.parentElement;if(e)$('view').scrollTo({top:e.offsetTop,behavior:'smooth'})};const c=document.createElement('p');c.textContent=`${i+1}쪽`+(p.omr&&p.omr.err?' 못 읽음':'');const r=document.createElement('div');r.className='row';
   const mk=(k,l,dis,f)=>{const b=document.createElement('button');b.innerHTML=`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;b.setAttribute('aria-label',`${i+1}쪽 ${l}`);b.disabled=dis;b.onclick=f;r.append(b)};const mv=q=>{mine.splice(i,1);mine.splice(q,0,p);tray();again()};
   mk('l','앞으로',!i,()=>mv(i-1));mk('r','뒤로',i==mine.length-1,()=>mv(i+1));mk('x','빼기',false,()=>{mine.splice(i,1);if(!mine.length)return demo(0);tray();again()});d.append(a,c,r);t.append(d)});t.scrollLeft=x}
 const fail=e=>{console.error(e);say({none:'오선이나 음표를 찾지 못했어요. 악보가 똑바로, 화면에 꽉 차게 나온 사진으로 넣어 주세요',small:'악보가 너무 작게 나왔어요. 더 크고 선명한 그림으로 넣어 주세요',big:'그림이 너무 커요. 한 쪽씩 나눠서 넣어 주세요'}[e.code]||(/[가-힣]/.test(e.message)?e.message:'악보를 읽지 못했어요. 다른 파일로 해 보세요'))};
 const again=()=>reread().catch(fail);
+$('srt').onclick=()=>{mine.sort((a,b)=>(a.nm||'').localeCompare(b.nm||'',undefined,{numeric:true}));tray();again()};$('rvs').onclick=()=>{mine.reverse();tray();again()};
 $('clr').onclick=()=>demo(0);
 async function take(fs){fs=[...fs];if(!fs.length)return;const j=++job,g0=gen;stop();want=false;ui();$('prog').hidden=false;const bar=p=>$('prog').firstChild.style.width=p*100+'%';bar(.02);const n=fs[0].name.replace(/\.[^.]+$/,'').normalize('NFC');
- try{const tf=fs.find(f=>/\.txt$/i.test(f.name)||f.type=='text/plain');if(tf){const t=await tf.text();if(j==job){$('tt').value=t;useText(t,n)}return}const mus=fs.find(f=>/\.(musicxml|xml|mxl|midi?)$/i.test(f.name)||/midi/.test(f.type));if(mus){gen++;say('악보 읽는 중');const s=await PARSE.file(mus);if(j==job){done(s,mus.name.replace(/\.[^.]+$/,'').normalize('NFC'),[]);say('다 읽었어요. 장르를 골라 들어보세요')}return}
+ try{const tf=fs.find(f=>/\.txt$/i.test(f.name)||f.type=='text/plain');if(tf){const t=await tf.text();if(j==job){$('tt').value=t;useText(t,n)}return}const mus=fs.filter(f=>/\.(musicxml|xml|mxl|midi?)$/i.test(f.name)||/midi/.test(f.type));if(mus.length){gen++;let s=null;for(let i=0;i<mus.length;i++){say(mus.length>1?`${mus.length}개 중 ${i+1}개 읽는 중`:'악보 읽는 중');const q=await PARSE.file(mus[i]);if(j!=job)return;if(!s){s=q;continue}const m0=s.measures.length;for(const n of q.notes)s.notes.push({...n,t:n.t+s.beats,m:n.m+m0});for(const m of q.measures)s.measures.push({...m,t:m.t+s.beats});s.beats+=q.beats}
+  done(s,mus[0].name.replace(/\.[^.]+$/,'').normalize('NFC'),[]);say((mus.length>1?`${mus.length}개를 이어서 읽었어요. `:'다 읽었어요. ')+(fs.length>mus.length?'그림은 따로 넣어 주세요':'장르를 골라 들어보세요'));return}
   if(fs.some(f=>/^(audio|video)\//.test(f.type)))throw Error('여기는 악보를 넣는 곳이에요. 음악 파일 대신 악보 사진이나 PDF를 넣어 주세요');
-  if(mine.length>=MAX)throw Error(`악보는 ${MAX}쪽까지 넣을 수 있어요`);const P=[];say('그림 여는 중');for(const f of fs){if(mine.length+P.length>=MAX)break;await images(f,P)}if(g0!=gen)return;
+  if(mine.length>=MAX)throw Error(`악보는 ${MAX}쪽까지 넣을 수 있어요`);const P=[];say('그림 여는 중');for(const f of fs){if(mine.length+P.length>=MAX)break;const k=P.length;await images(f,P);for(let i=k;i<P.length;i++)P[i].nm=f.name+' '+String(i-k).padStart(3,'0');say(`그림 여는 중 ${P.length}장`)}if(g0!=gen)return;
   const first=!mine.length;mine.push(...P);if(first)mname=n;const full=mine.length>=MAX;await reread(P,full?`${MAX}쪽이 꽉 찼어요. `:'')}
  catch(e){if(!/^stop$/.test(e.message))fail(e)}
  finally{if(j==job)$('prog').hidden=true}}
-$('file').onchange=e=>{take(e.target.files);e.target.value=''};
+for(const k of ['pics','file'])$(k).onchange=e=>{take([...e.target.files]);e.target.value=''};
 for(const e of ['dragover','drop','dragleave'])addEventListener(e,v=>{v.preventDefault();document.body.classList.toggle('over',e=='dragover');if(e=='drop'&&v.dataTransfer)take(v.dataTransfer.files)});
 async function demo(s){const j=++job;gen++;$('prog').hidden=true;try{const d=await (await fetch('demo.json')).json();if(j!=job)return;done(d,'환희의 송가 (베토벤)',[{url:'demo.png',w:d.w,h:d.h}]);say(s?'예시 악보를 넣었어요':'')}catch(e){console.error(e);if(j==job)say('예시 악보를 받지 못했어요')}}
 $('txb').onclick=()=>{const o=$('tx').hidden;$('tx').hidden=!o;$('txb').setAttribute('aria-expanded',o);if(o)$('tt').focus()};
